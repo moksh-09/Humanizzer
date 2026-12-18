@@ -23,6 +23,7 @@ from humaniser.llm.provider import (
     QuotaExhaustedError,
     create_hybrid_providers,
     create_llm_provider,
+    create_tri_hybrid_providers,
 )
 from humaniser.quality.coverage import compute_document_coverage
 from humaniser.quality.document_review_v6 import run_v6_document_review
@@ -33,7 +34,10 @@ from humaniser.quality.document_validator import (
 from humaniser.quality.metrics import is_embedding_model_loaded
 from humaniser.quality.report import generate_html_report
 from humaniser.quality.section_validator import validate_sections
-from humaniser.quality.table_review import review_table_content
+from humaniser.quality.table_review import (
+    generate_table_prose_alternatives,
+    review_table_content,
+)
 from humaniser.quality.v6_reports import write_v6_companion_reports
 from humaniser.review.approval import save_approval_manifest
 from humaniser.semantic.context import build_context_packs
@@ -71,16 +75,22 @@ class HumaniserPipeline:
         llm: LLMProvider | None = None,
         profile: StyleProfile | None = None,
         secondary_llm: LLMProvider | None = None,
+        tertiary_llm: LLMProvider | None = None,
     ) -> None:
         self.config = config
         if llm is not None:
             self.llm = llm
             self.secondary_llm = secondary_llm
+            self.tertiary_llm = tertiary_llm
+        elif config.llm_backend == "local_hybrid":
+            self.llm, self.secondary_llm, self.tertiary_llm = create_tri_hybrid_providers(config)
         elif config.llm_backend == "hybrid":
             self.llm, self.secondary_llm = create_hybrid_providers(config)
+            self.tertiary_llm = None
         else:
             self.llm = create_llm_provider(config)
             self.secondary_llm = secondary_llm
+            self.tertiary_llm = tertiary_llm
         if profile is not None:
             self.profile = profile
         elif config.style_profile_path and Path(config.style_profile_path).exists():
@@ -139,20 +149,28 @@ class HumaniserPipeline:
         )
         if not preflight.ok:
             raise RuntimeError(f"Preflight verification failed: {preflight.message}")
-        secondary_preflight: PreflightResult | None = None
         active_secondary = self.secondary_llm
+        active_tertiary = self.tertiary_llm
         if active_secondary is not None and self.config.verify_api_preflight:
             secondary_preflight = active_secondary.preflight_check()
             if not secondary_preflight.ok:
                 if self.config.engine == "v6":
-                    # Graceful degradation in V6 hybrid: fall back to verified primary instead of aborting
+                    # Graceful degradation in V6 hybrid/local_hybrid: continue with verified providers
                     active_secondary = None
                 else:
                     raise RuntimeError(
                         f"Secondary hybrid provider preflight failed ({active_secondary.name}): {secondary_preflight.message}"
                     )
+        if active_tertiary is not None and self.config.verify_api_preflight:
+            tertiary_preflight = active_tertiary.preflight_check()
+            if not tertiary_preflight.ok:
+                active_tertiary = None
 
-        model = read_docx(in_path, self.config)
+        # In dedicated comprehensive_paraphrase mode, include qualifying prose bullets while preserving hierarchy
+        ingest_cfg = self.config
+        if self.config.engine == "v6" and self.config.edit_mode == "comprehensive_paraphrase" and not self.config.humanise_list_items:
+            ingest_cfg = self.config.model_copy(update={"humanise_list_items": True})
+        model = read_docx(in_path, ingest_cfg)
         targets = model.target_blocks
 
         # Phase 2 (V4/V6): Build cached L4–L6 hierarchical context packs (0 API calls by default)
@@ -219,6 +237,7 @@ class HumaniserPipeline:
                             remaining_call_budget=remaining,
                             block_type=block.block_type,
                             secondary_llm=active_secondary,
+                            tertiary_llm=active_tertiary,
                             doc_profile=doc_ling_profile,
                         )
                     else:
@@ -352,8 +371,14 @@ class HumaniserPipeline:
             if self.config.enable_document_validation:
                 model.document_findings = validate_document_globally(model, self.config)
 
-        # Requirements 3 & 5: Read-only prose table advisories and complete document coverage report
+        # Requirements 3 & 5: Read-only prose table advisories (+ validated alternatives in comprehensive_paraphrase)
         model.table_review_findings = review_table_content(model, self.config)
+        if self.config.engine == "v6" and (
+            self.config.edit_mode == "comprehensive_paraphrase" or self.config.v6_table_prose_alternatives
+        ):
+            table_llm = active_secondary or self.llm
+            table_alts = generate_table_prose_alternatives(model, self.config, table_llm)
+            model.table_review_findings.extend(table_alts)
         model.document_coverage = compute_document_coverage(
             model, table_findings=model.table_review_findings
         )
@@ -396,10 +421,17 @@ class HumaniserPipeline:
         provider_breakdown: dict[str, Any] = {self.llm.name: _provider_usage_dict(self.llm)}
         if self.secondary_llm is not None:
             provider_breakdown[self.secondary_llm.name] = _provider_usage_dict(self.secondary_llm)
+        if self.tertiary_llm is not None:
+            provider_breakdown[self.tertiary_llm.name] = _provider_usage_dict(self.tertiary_llm)
 
         total_prov_calls = sum(v["calls_made"] for v in provider_breakdown.values()) or doc_calls_used
         total_cache_hits = sum(v["cache_hits"] for v in provider_breakdown.values())
-        llm_label = f"{self.llm.name}+{self.secondary_llm.name}" if self.secondary_llm is not None else self.llm.name
+        active_names = [self.llm.name]
+        if active_secondary is not None:
+            active_names.append(active_secondary.name)
+        if active_tertiary is not None:
+            active_names.append(active_tertiary.name)
+        llm_label = "+".join(active_names)
 
         api_usage = {
             "calls_made": total_prov_calls,

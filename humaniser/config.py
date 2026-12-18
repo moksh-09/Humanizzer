@@ -9,15 +9,15 @@ from pydantic import BaseModel, Field
 DomainTone = Literal["academic", "technical", "business", "general"]
 WriteBackMode = Literal["replace", "insert_after", "review", "append"]
 Intensity = Literal["light", "medium", "strong"]
-LLMBackend = Literal["gemini", "groq", "xai", "hybrid", "ollama", "none"]
+LLMBackend = Literal["gemini", "groq", "xai", "hybrid", "mlx", "local_hybrid", "ollama", "none"]
 EngineVersion = Literal["v3", "v4", "v6"]
 EntityProtectionMode = Literal["category_aware", "strict"]
-EditMode = Literal["conservative", "comprehensive", "structural"]
+EditMode = Literal["conservative", "comprehensive", "structural", "comprehensive_paraphrase"]
 
 ENGINE_VERSION_V3 = "3.0.0"
 ENGINE_VERSION_V4 = "4.3.3"
-ENGINE_VERSION_V6 = "6.0.0"
-PROMPT_VERSION_V6 = "v6.0"
+ENGINE_VERSION_V6 = "6.1.0"
+PROMPT_VERSION_V6 = "v6.1"
 PROMPT_VERSION_V4 = "v4.3.3"
 PROMPT_VERSION_V3 = "v3.0"
 
@@ -60,6 +60,8 @@ class HumaniserConfig(BaseModel):
     xai_base_url: str = "https://api.x.ai/v1"
     ollama_model: str = "gemma3:12b"
     ollama_base_url: str = "http://localhost:11434"
+    mlx_model: str = "mlx-community/Qwen2.5-3B-Instruct-4bit"
+    mlx_adapter_path: str = "models/v6_mlx_adapter"
     llm_timeout_seconds: float = 90.0
     llm_temperature: float = 0.65
     language: str = "en"
@@ -89,9 +91,11 @@ class HumaniserConfig(BaseModel):
     enable_llm_decomposition: bool = False
     enable_difficult_passage_review: bool = False
 
-    # V6 multilevel reconstruction & cross-model critique settings
+    # V6 / V6.1 multilevel reconstruction, sentence-group & multi-model critique settings
     v6_critique_rounds: int = 1
     v6_generate_companion_reports: bool = True
+    v6_sentence_group_mode: bool = True
+    v6_table_prose_alternatives: bool = False
 
     # V4 NLI & adaptive triage settings
     edit_mode: EditMode = "conservative"

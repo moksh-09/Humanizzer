@@ -143,3 +143,103 @@ def review_table_content(
                     )
 
     return findings
+
+
+def generate_table_prose_alternatives(
+    model: DocumentModel,
+    config: HumaniserConfig,
+    llm: Any,
+    *,
+    max_cells: int = 12,
+    min_words: int = 12,
+) -> list[dict[str, Any]]:
+    """Generate factually validated read-only paraphrased alternatives for prose-heavy DOCX table cells.
+
+    NEVER mutates protected DOCX table XML; returns review recommendations for author approval.
+    """
+    from humaniser.protect.masker import mask_protected_spans, restore_protected_spans
+    from humaniser.protect.unicode_norm import normalize_llm_typography_artifacts
+    from humaniser.quality.factual import validate_factual_consistency
+
+    if llm is None or not getattr(llm, "available", False):
+        return []
+    src_path = Path(model.source_path)
+    if not src_path.exists() or src_path.suffix.lower() != ".docx":
+        return []
+
+    doc = Document(str(src_path))
+    if not doc.tables:
+        return []
+
+    sec_tables_meta = {
+        int(t["table_index"]): str(t.get("section_title", ""))
+        for t in model.metadata.get("section_tables", [])
+        if "table_index" in t
+    }
+    alternatives: list[dict[str, Any]] = []
+    processed = 0
+
+    for t_idx, tbl in enumerate(doc.tables):
+        if processed >= max_cells:
+            break
+        sec_title = sec_tables_meta.get(t_idx, "")
+        if any(k in sec_title.lower() for k in ("certificate", "declaration", "signature", "abbreviation")):
+            continue
+        for r_idx, row in enumerate(tbl.rows):
+            if r_idx == 0 or processed >= max_cells:
+                continue  # Skip table header rows
+            for c_idx, cell in enumerate(row.cells):
+                if processed >= max_cells:
+                    break
+                cell_txt = " ".join(cell.text.split()).strip()
+                wc = len(cell_txt.split())
+                if wc < min_words:
+                    continue
+                masked = mask_protected_spans(cell_txt, glossary=config.glossary)
+                sys_p = (
+                    f"You are a technical editor paraphrasing a prose table description in a {config.domain} document. "
+                    "Produce ONE clear, concise, natural alternative preserving 100% of facts, numbers, units, "
+                    "citations, technical entities, and protected [[P###]] tokens. Output ONLY the revised cell text."
+                )
+                usr_p = f"SECTION: {sec_title or 'Table'}\nTABLE CELL TEXT:\n{masked.masked}"
+                try:
+                    raw = llm.generate(sys_p, usr_p, temperature=0.45, max_tokens=220, cache_salt=f"v61_tbl_{t_idx}_{r_idx}_{c_idx}")
+                except Exception:
+                    continue
+                processed += 1
+                if not raw:
+                    continue
+                cleaned = " ".join(raw.strip().strip('"').split())
+                restored, _ = restore_protected_spans(cleaned, masked)
+                restored = normalize_llm_typography_artifacts(restored, cell_txt)
+                if not restored or restored.strip() == cell_txt.strip():
+                    continue
+                fac = validate_factual_consistency(
+                    cell_txt,
+                    restored,
+                    masked,
+                    sec_title or "Table",
+                    config,
+                    raw_before_restore=cleaned,
+                )
+                if fac.passed:
+                    alternatives.append(
+                        {
+                            "table_index": t_idx,
+                            "row_index": r_idx,
+                            "col_index": c_idx,
+                            "section_title": sec_title or "Body",
+                            "kind": "table_prose_alternative",
+                            "severity": "review",
+                            "word_count": wc,
+                            "original_cell": cell_txt,
+                            "proposed_alternative": restored,
+                            "factual_gate": fac.status,
+                            "cell_preview": cell_txt[:110] + ("..." if len(cell_txt) > 110 else ""),
+                            "recommendation": (
+                                f"Validated prose alternative for Table {t_idx + 1} R{r_idx + 1}C{c_idx + 1} "
+                                f"(gate={fac.status}; table XML protected, apply manually if desired): {restored}"
+                            ),
+                        }
+                    )
+    return alternatives

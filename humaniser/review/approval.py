@@ -208,7 +208,11 @@ def apply_approval_manifest(
                 decisions_map = raw_items
 
     mode = writeback_mode or manifest.get("writeback_mode", "replace")
-    include_lists = bool(manifest.get("config_summary", {}).get("humanise_list_items", False))
+    cfg_sum = manifest.get("config_summary", {})
+    include_lists = bool(
+        cfg_sum.get("humanise_list_items", False)
+        or cfg_sum.get("edit_mode") == "comprehensive_paraphrase"
+    )
     cfg = HumaniserConfig(
         writeback_mode=mode,
         llm_backend="none",

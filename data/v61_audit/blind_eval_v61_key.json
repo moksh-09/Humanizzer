@@ -1,0 +1,64 @@
+{
+  "U6-01": {
+    "Option A": [
+      "original",
+      "arm_C",
+      "arm_D",
+      "arm_E"
+    ]
+  },
+  "U6-02": {
+    "Option A": [
+      "arm_D"
+    ],
+    "Option B": [
+      "original",
+      "arm_E"
+    ],
+    "Option C": [
+      "arm_C"
+    ]
+  },
+  "U6-03": {
+    "Option A": [
+      "original",
+      "arm_D",
+      "arm_E"
+    ],
+    "Option B": [
+      "arm_C"
+    ]
+  },
+  "U6-04": {
+    "Option A": [
+      "original",
+      "arm_C",
+      "arm_D",
+      "arm_E"
+    ]
+  },
+  "U6-05": {
+    "Option A": [
+      "arm_E"
+    ],
+    "Option B": [
+      "original",
+      "arm_D"
+    ],
+    "Option C": [
+      "arm_C"
+    ]
+  },
+  "U6-06": {
+    "Option A": [
+      "original",
+      "arm_C"
+    ],
+    "Option B": [
+      "arm_E"
+    ],
+    "Option C": [
+      "arm_D"
+    ]
+  }
+}

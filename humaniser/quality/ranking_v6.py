@@ -280,6 +280,8 @@ def evaluate_v6_candidate_against_original(
     cand_report: ValidationReport,
     *,
     min_margin: float = 0.025,
+    comprehensive_paraphrase: bool = False,
+    edit_ratio: float | None = None,
 ) -> tuple[bool, str]:
     """Check whether a single candidate validly beats Original (zero cumulative drift!)."""
     if cand_report.overall == "fail":
@@ -288,13 +290,12 @@ def evaluate_v6_candidate_against_original(
     # Hard non-regression vetoes anchored STRICTLY to Original (never chained across intermediate candidates!)
     if cand_score.grammar_issue_count > orig_score.grammar_issue_count:
         return False, f"grammar_regression ({cand_score.grammar_issue_count} > {orig_score.grammar_issue_count})"
-    if cand_score.technical_accuracy < orig_score.technical_accuracy - 0.05:
-        return False, f"technical_accuracy_drop ({cand_score.technical_accuracy:.3f} < {orig_score.technical_accuracy - 0.05:.3f})"
-    if cand_score.author_intent_preservation < orig_score.author_intent_preservation - 0.04:
-        return False, f"author_intent_preservation_drop ({cand_score.author_intent_preservation:.3f} < {orig_score.author_intent_preservation - 0.04:.3f})"
-    if cand_score.paragraph_coherence < orig_score.paragraph_coherence - 0.035:
-        return False, f"paragraph_coherence_regression ({cand_score.paragraph_coherence:.3f} < {orig_score.paragraph_coherence - 0.035:.3f})"
     if cand_score.stylistic_compat and orig_score.stylistic_compat:
+        if (
+            comprehensive_paraphrase
+            and cand_score.stylistic_compat.inflated_word_count > orig_score.stylistic_compat.inflated_word_count
+        ):
+            return False, "inflated_cliche_introduced"
         if cand_score.stylistic_compat.bare_pronoun_count > orig_score.stylistic_compat.bare_pronoun_count:
             return False, "bare_pronoun_opener_introduced"
         if (
@@ -302,6 +303,14 @@ def evaluate_v6_candidate_against_original(
             and orig_score.total_defects == 0
         ):
             return False, "choppy_fragment_introduced_on_clean_prose"
+    tech_tol = 0.08 if (comprehensive_paraphrase and cand_score.technical_accuracy >= 0.88) else 0.05
+    if cand_score.technical_accuracy < orig_score.technical_accuracy - tech_tol:
+        return False, f"technical_accuracy_drop ({cand_score.technical_accuracy:.3f} < {orig_score.technical_accuracy - tech_tol:.3f})"
+    if cand_score.author_intent_preservation < orig_score.author_intent_preservation - 0.04:
+        return False, f"author_intent_preservation_drop ({cand_score.author_intent_preservation:.3f} < {orig_score.author_intent_preservation - 0.04:.3f})"
+    coh_tol = 0.06 if (comprehensive_paraphrase and cand_score.paragraph_coherence >= 0.85) else 0.035
+    if cand_score.paragraph_coherence < orig_score.paragraph_coherence - coh_tol:
+        return False, f"paragraph_coherence_regression ({cand_score.paragraph_coherence:.3f} < {orig_score.paragraph_coherence - coh_tol:.3f})"
 
     # Path 1: Verified grammar fix
     if cand_score.grammar_issue_count < orig_score.grammar_issue_count and cand_score.overall_score >= orig_score.overall_score + 0.01:
@@ -315,7 +324,19 @@ def evaluate_v6_candidate_against_original(
     if reduced_total and cand_score.overall_score >= orig_score.overall_score + 0.018:
         return True, f"linguistic_defects_reduced ({orig_score.total_defects}->{cand_score.total_defects})"
 
-    # Path 3: Clean prose improvement on zero-defect paragraphs requires a meaningful strict margin (prevents forced rewrites!)
+    # Path 3: Dedicated Comprehensive Paraphrasing Mode (Section 5)
+    # Do NOT discard a genuinely faithful, readable, structurally distinct alternative merely because
+    # the original paragraph had zero grammatical errors; present it cleanly for mandatory human review!
+    if comprehensive_paraphrase:
+        meaningful_change = True if edit_ratio is None else (edit_ratio >= 0.12)
+        if (
+            meaningful_change
+            and cand_score.overall_score >= max(0.84, orig_score.overall_score - 0.045)
+            and cand_score.structural_defects <= orig_score.structural_defects
+        ):
+            return True, "comprehensive_paraphrase_alternative"
+
+    # Path 4: Clean prose improvement on zero-defect paragraphs requires a meaningful strict margin (prevents forced rewrites!)
     strict_margin = max(min_margin, 0.035 if orig_score.total_defects == 0 else min_margin)
     if cand_score.overall_score >= orig_score.overall_score + strict_margin:
         return True, "meaningful_editorial_gain"
@@ -332,6 +353,8 @@ def select_best_v6_candidate(
     evaluated_candidates: list[tuple[str, str, ValidationReport, V6QualityScore]],
     *,
     min_margin: float = 0.025,
+    comprehensive_paraphrase: bool = False,
+    original_text: str | None = None,
 ) -> tuple[int | None, list[tuple[bool, str]]]:
     """Select the single best candidate across all approaches/rounds with zero cumulative drift.
 
@@ -339,19 +362,33 @@ def select_best_v6_candidate(
     Returns (best_index_or_None_for_original, per_candidate_decisions).
     Prioritizes gate='pass' strictly over gate='uncertain', then highest overall_score, then fewest defects.
     """
-    decisions: list[tuple[bool, str]] = []
-    eligible: list[tuple[tuple[int, float, int, float], int]] = []
+    from humaniser.training.dataset_pipeline import normalized_token_edit_ratio
 
-    for idx, (_cid, _txt, rep, sc) in enumerate(evaluated_candidates):
-        ok, reason = evaluate_v6_candidate_against_original(orig_score, sc, rep, min_margin=min_margin)
+    decisions: list[tuple[bool, str]] = []
+    eligible: list[tuple[tuple[int, float, int, int, float], int]] = []
+
+    for idx, (_cid, txt, rep, sc) in enumerate(evaluated_candidates):
+        er = normalized_token_edit_ratio(original_text, txt) if original_text else None
+        ok, reason = evaluate_v6_candidate_against_original(
+            orig_score,
+            sc,
+            rep,
+            min_margin=min_margin,
+            comprehensive_paraphrase=comprehensive_paraphrase,
+            edit_ratio=er,
+        )
         decisions.append((ok, reason))
         if ok:
             gate_rank = 2 if rep.overall == "pass" else 1  # Strictly prefer clean PASS over UNCERTAIN!
+            # In comprehensive mode, among factually-equal high-quality alternatives, slightly reward
+            # substantive structural variety (capped at 0.35 so quality/defects remain dominant!)
+            struct_bonus = min(0.35, er or 0.0) * 0.04 if comprehensive_paraphrase else 0.0
             sort_key = (
                 gate_rank,
-                round(sc.overall_score, 4),
+                round(sc.overall_score + struct_bonus, 4),
                 -sc.structural_defects,
                 -sc.total_defects,
+                round(sc.sentence_structure, 4),
             )
             eligible.append((sort_key, idx))
 

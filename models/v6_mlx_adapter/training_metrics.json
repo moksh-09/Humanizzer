@@ -1,0 +1,141 @@
+{
+  "model": "mlx-community/Qwen2.5-3B-Instruct-4bit",
+  "adapter_path": "models/v6_mlx_adapter",
+  "adapter_weights_mb": 38.08,
+  "config_yaml": "models/v6_mlx_adapter/mlx_v6_train_config.yaml",
+  "train_elapsed_seconds": 399.6,
+  "total_elapsed_seconds": 489.21,
+  "base_test_loss": null,
+  "base_test_ppl_on_human_revisions": null,
+  "finetuned_training": {
+    "train_curve": [
+      {
+        "iter": 20,
+        "train_loss": 2.573
+      },
+      {
+        "iter": 40,
+        "train_loss": 1.264
+      },
+      {
+        "iter": 60,
+        "train_loss": 1.125
+      },
+      {
+        "iter": 80,
+        "train_loss": 0.919
+      },
+      {
+        "iter": 100,
+        "train_loss": 0.942
+      },
+      {
+        "iter": 120,
+        "train_loss": 0.827
+      },
+      {
+        "iter": 140,
+        "train_loss": 0.848
+      },
+      {
+        "iter": 160,
+        "train_loss": 0.649
+      },
+      {
+        "iter": 180,
+        "train_loss": 0.915
+      }
+    ],
+    "val_curve": [
+      {
+        "iter": 1,
+        "val_loss": 2.75
+      },
+      {
+        "iter": 60,
+        "val_loss": 1.015
+      },
+      {
+        "iter": 120,
+        "val_loss": 0.839
+      },
+      {
+        "iter": 180,
+        "val_loss": 0.803
+      }
+    ],
+    "initial_val_loss": 2.75,
+    "final_val_loss": 0.803,
+    "test_loss": 0.729,
+    "test_ppl": 2.074,
+    "peak_gpu_mem_gb": null
+  },
+  "heldout_generation_eval": {
+    "samples_evaluated": 12,
+    "base_number_preservation_rate": 0.917,
+    "finetuned_number_preservation_rate": 1.0,
+    "base_mean_length_cv": 0.232,
+    "finetuned_mean_length_cv": 0.312,
+    "base_mean_opener_diversity": 1.0,
+    "finetuned_mean_opener_diversity": 1.0,
+    "base_mean_ref_ppl_diagnostic": 21.25,
+    "finetuned_mean_ref_ppl_diagnostic": 23.41,
+    "examples": [
+      {
+        "idx": 0,
+        "source": "To this end, we propose a new task towards persona-based empathetic conversations and present the first empirical study on the impacts of persona on empathetic responding. Specifically, we first present a novel large-scale multi-domain dataset for persona-based empathetic conversations. We then propose CoBERT, an efficient BERT-based response selection model that obtains the state-of-the-art performance on our dataset.",
+        "human_reference": "To this end, we propose a new task to endow empathetic dialogue systems with personas and present the first empirical study on the impacts of persona on empathetic responding. Specifically, we first present a novel large-scale multi-domain dataset for empathetic dialogues with personas. We then propose CoBERT, an efficient BERT-based response selection model that obtains the state-of-the-art performance on our dataset.",
+        "base_output": "To this end, we propose a new task for persona-based empathetic conversations and present the first empirical study on how personas affect empathetic responses. Specifically, we begin by introducing a novel large-scale multi-domain dataset designed for persona-based empathetic interactions. Following this, we propose CoBERT, an efficient BERT-based model that achieves state-of-the-art performance on our dataset.",
+        "finetuned_output": "To this end, we propose a new task towards persona-based empathetic conversations and present the first empirical study on the impacts of persona on empathetic responding. Specifically, we first present a novel large-scale multi-domain dataset for persona-based empathetic conversations. We then propose CoBERT, an efficient BERT-based response selection model that obtains the state-of-the-art performance on our dataset.",
+        "base_numbers_ok": true,
+        "finetuned_numbers_ok": true,
+        "base_ref_ppl_diagnostic": 13.85,
+        "finetuned_ref_ppl_diagnostic": 15.46
+      },
+      {
+        "idx": 1,
+        "source": "To this end, we propose a new task to endow empathetic dialogue systems with personas and present the first empirical study on the impacts of persona on empathetic responding. Specifically, we first present a novel large-scale multi-domain dataset for empathetic dialogues with personas. We then propose CoBERT, an efficient BERT-based response selection model that obtains the state-of-the-art performance on our dataset.",
+        "human_reference": "To this end, we propose a new task towards persona-based empathetic conversations and present the first empirical study on the impact of persona on empathetic responding. Specifically, we first present a novel large-scale multi-domain dataset for persona-based empathetic conversations. We then propose CoBERT, an efficient BERT-based response selection model that obtains the state-of-the-art performance on our dataset.",
+        "base_output": "To this end, we propose a new task to enhance empathetic dialogue systems with personas and present the first empirical study on their impacts. Specifically, we begin by introducing a novel large-scale multi-domain dataset for empathetic dialogues featuring personas. Following this, we propose CoBERT, an efficient BERT-based response selection model that achieves state-of-the-art performance on our dataset.",
+        "finetuned_output": "To this end, we propose a new task to endow empathetic dialogue systems with personas and present the first empirical study on the impacts of persona on empathetic responding. Specifically, we first present a novel large-scale multi-domain dataset for empathetic dialogues with personas. We then propose CoBERT, an efficient BERT-based response selection model that obtains the state-of-the-art performance on our dataset.",
+        "base_numbers_ok": true,
+        "finetuned_numbers_ok": true,
+        "base_ref_ppl_diagnostic": 17.13,
+        "finetuned_ref_ppl_diagnostic": 16.9
+      },
+      {
+        "idx": 2,
+        "source": "The proposed implicit argument categorisation set consists of six types: Deictic, Generic, Genre-based, Type-identifiable, Non-specific, and Iterated-set. We corroborate the theory by reviewing and refining part of the UCCA EWT corpus and providing a new dataset alongside comparative analysis with other schemes. It is anticipated that our study will inspire tailored design of implicit role annotation in other meaning representation frameworks, and stimulate research in relevant fields, such as coreference resolution and question answering.",
+        "human_reference": "This paper proposes a typology for fine-grained implicit argument annotation on top of Universal Conceptual Cognitive Annotation's foundational layer. The proposed implicit argument categorisation is driven by theories of implicit role interpretation and consists of six types: Deictic, Generic, Genre-based, Type-identifiable, Non-specific, and Iterated-set. We exemplify our design by revisiting part of the UCCA EWT corpus, providing a new dataset annotated with the refinement layer, and making a comparative analysis with other schemes.",
+        "base_output": "The proposed implicit argument categorization set includes six types: Deictic, Generic, Genre-based, Type-identifiable, Non-specific, and Iterated-set. We support this theory by reviewing and refining part of the UCCA EWT corpus and creating a new dataset, complemented with comparative analysis against other schemes. This research is expected to encourage the development of tailored implicit role annotations in various meaning representation frameworks and stimulate further study, particularly in coreference resolution and question answering.",
+        "finetuned_output": "The proposed implicit argument categorization set consists of six types: Deictic, Generic, Genre-based, Type-identifiable, Non-specific, and Iterated-set. We corroborate the theory by reviewing and refining part of the UCCA EWT corpus and providing a new dataset alongside comparative analysis with other schemes. It is anticipated that our study will inspire the design of implicit role annotation in other meaning representation frameworks, and stimulate research in relevant fields, such as coreference resolution and question answering.",
+        "base_numbers_ok": true,
+        "finetuned_numbers_ok": true,
+        "base_ref_ppl_diagnostic": 63.77,
+        "finetuned_ref_ppl_diagnostic": 55.01
+      },
+      {
+        "idx": 3,
+        "source": "Transfer learning, particularly approaches that combine multi-task learning with pre-trained contextualized embeddings and fine-tuning, have advanced the field of Natural Language Processing tremendously in recent years. In this paper we present MaChAmp, a toolkit for easy use of fine-tuning BERT-like models in multi-task settings. The benefits of MaChAmp are its flexible configuration options, and the support of a variety of NLP tasks in a uniform toolkit, from text classification to sequence labeling and dependency parsing.",
+        "human_reference": "Transfer learning, particularly approaches that combine multi-task learning with pre-trained contextualized embeddings and fine-tuning, have advanced the field of Natural Language Processing tremendously in recent years. In this paper we present MaChAmp, a toolkit for easy fine-tuning of contextualized embeddings in multi-task settings. The benefits of MaChAmp are its flexible configuration options, and the support of a variety of natural language processing tasks in a uniform toolkit, from text classification and sequence labeling to dependency parsing, masked language modeling, and text generation.",
+        "base_output": "Transfer learning methods, especially those integrating multi-tasking with pre-trained contextualized embeddings and fine-tuning, have significantly advanced Natural Language Processing. In this paper, we introduce MaChAmp, a toolkit designed for straightforward fine-tuning of BERT-like models in multi-task scenarios. MaChAmp\u2019s strengths lie in its customizable options and its versatility, supporting a wide range of Natural Language Processing tasks including text classification, sequence labeling, and dependency parsing.",
+        "finetuned_output": "Transfer learning, particularly approaches that combine multi-task learning with pre-trained contextualized embeddings and fine-tuning, have advanced the field of Natural Language Processing tremendously in recent years. In this paper we present MaChAmp, a toolkit for easy use of fine-tuning BERT-like models in multi-task settings. The benefits of MaChAmp are its flexible configuration options, and the support of a variety of NLP tasks in a uniform toolkit, from text classification to sequence labeling and dependency parsing.",
+        "base_numbers_ok": true,
+        "finetuned_numbers_ok": true,
+        "base_ref_ppl_diagnostic": 14.32,
+        "finetuned_ref_ppl_diagnostic": 16.1
+      },
+      {
+        "idx": 4,
+        "source": "Extending this interpretation, these results suggest that informativity is closely linked to prosodic prominence, and that lexical representation of a word includes phonetic details associated with its prosodic prominence. In other words, the lexicon absorbs prosodic influences on speech production.",
+        "human_reference": "Extending this interpretation, these results suggest that predictability is closely linked to prosodic prominence, and that the lexical representation of a word includes phonetic details associated with its average prosodic prominence in discourse. In other words, the lexicon absorbs prosodic influences on speech production.",
+        "base_output": "Extending this interpretation, these results indicate that informativity is closely tied to prosodic prominence. Additionally, the lexical representation of a word incorporates phonetic details linked to its prosodic prominence. In other words, the lexicon absorbs prosodic influences on speech production.",
+        "finetuned_output": "Extending this interpretation, these results suggest that informativity is closely linked to prosodic prominence, and that lexical representation of a word includes phonetic details associated with its prosodic prominence. In other words, the lexicon absorbs prosodic influences on speech production.",
+        "base_numbers_ok": true,
+        "finetuned_numbers_ok": true,
+        "base_ref_ppl_diagnostic": 31.73,
+        "finetuned_ref_ppl_diagnostic": 29.29
+      }
+    ]
+  }
+}

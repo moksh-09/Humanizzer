@@ -10,6 +10,9 @@ data/v51_audit/.v51_bench_cache/
 data/v51_audit/.v51_docx_verify/
 data/v6_audit/.v6_bench_cache/
 data/v6_audit/.v6_docx_verify/
+data/v61_audit/.v61_bench_cache/
+data/v61_audit/.v61_docx_verify/
+models/v6_mlx_adapter/*.safetensors
 *.sqlite3
 .pytest_cache/
 __pycache__/

@@ -1,0 +1,51 @@
+{
+    "adapter_path": "models/v6_mlx_adapter",
+    "batch_size": 1,
+    "clear_cache_threshold": 0,
+    "config": "models/v6_mlx_adapter/mlx_v6_train_config.yaml",
+    "data": "data/v6_training/mlx_sft",
+    "fine_tune_type": "lora",
+    "grad_accumulation_steps": 4,
+    "grad_checkpoint": true,
+    "iters": 180,
+    "learning_rate": 2.5e-05,
+    "lora_parameters": {
+        "rank": 16,
+        "scale": 32.0,
+        "dropout": 0.05
+    },
+    "lr_schedule": {
+        "name": "cosine_decay",
+        "warmup": 20,
+        "warmup_init": 1e-06,
+        "arguments": [
+            2.5e-05,
+            180,
+            2e-06
+        ]
+    },
+    "mask_prompt": true,
+    "max_seq_length": 1024,
+    "model": "mlx-community/Qwen2.5-3B-Instruct-4bit",
+    "num_layers": 12,
+    "optimizer": "adamw",
+    "optimizer_config": {
+        "adam": {},
+        "adamw": {},
+        "muon": {},
+        "sgd": {},
+        "adafactor": {}
+    },
+    "project_name": null,
+    "report_to": null,
+    "resume_adapter_file": null,
+    "save_every": 120,
+    "seed": 42,
+    "steps_per_eval": 60,
+    "steps_per_report": 20,
+    "test": true,
+    "test_batches": 40,
+    "train": true,
+    "trust_remote_code": false,
+    "val_batches": 25
+}
