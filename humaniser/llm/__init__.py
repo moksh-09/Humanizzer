@@ -1,23 +1,33 @@
 from humaniser.llm.provider import (
     DiskResponseCache,
     GeminiProvider,
+    GroqProvider,
     LLMProvider,
     NullProvider,
     OllamaProvider,
+    OpenAICompatibleProvider,
     PreflightResult,
     QuotaExhaustedError,
     QuotaTracker,
+    XAIProvider,
+    create_hybrid_providers,
     create_llm_provider,
+    detect_alternative_provider_from_env,
 )
 
 __all__ = [
     "DiskResponseCache",
     "GeminiProvider",
+    "GroqProvider",
     "LLMProvider",
     "NullProvider",
     "OllamaProvider",
+    "OpenAICompatibleProvider",
     "PreflightResult",
     "QuotaExhaustedError",
     "QuotaTracker",
+    "XAIProvider",
+    "create_hybrid_providers",
     "create_llm_provider",
+    "detect_alternative_provider_from_env",
 ]

@@ -1,6 +1,15 @@
 .env
+.env.*
+!.env.example
 .venv/
 .humaniser_cache/
+.tmp_*cache/
+.v5_bench_cache/
+data/v5_audit/.v5_bench_cache/
+data/v51_audit/.v51_bench_cache/
+data/v51_audit/.v51_docx_verify/
+*.sqlite3
 .pytest_cache/
 __pycache__/
 *.pyc
+.DS_Store

@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from humaniser.config import HumaniserConfig
+from humaniser.segment.splitter import shield_abbreviations, unshield_abbreviations
 from humaniser.stages.common import StageResult, fix_indefinite_articles
 
 _CONTRACTION_EXPANSIONS: list[tuple[str, str]] = [
@@ -71,7 +72,11 @@ def _clean_typography(text: str) -> str:
     t = re.sub(r":\s*,", ":", t)
     t = re.sub(r"\bthat,\s+(?=[a-z])", "that ", t)
     t = fix_indefinite_articles(t)
+    # Shield periods inside known abbreviations ('Co.', 'Inc.', 'Dr.', 'et al.', 'e.g.', 'Fig.', etc.)
+    # BEFORE sentence-initial capitalization so 'Commonwealth Edison Co. was' NEVER becomes 'Co. Was'!
+    t = shield_abbreviations(t)
     t = re.sub(r"(^|[.!?]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), t)
+    t = unshield_abbreviations(t)
     return t
 
 

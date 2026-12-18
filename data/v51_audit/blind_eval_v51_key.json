@@ -1,0 +1,56 @@
+{
+  "created_utc": "2026-12-17T20:50:23.777638+00:00",
+  "dataset_hash": "3f26680f8c6fa711208d4e9aa2291b775aefb3e6ae83d7075ae1a7a584352261",
+  "mapping": {
+    "H-01": {
+      "Option A": "v51_hybrid_gemini_groq",
+      "Option B": "v51_gemini_only",
+      "Option C": "v51_groq_only"
+    },
+    "H-02": {
+      "Option A": "v51_gemini_only",
+      "Option B": "v51_groq_only",
+      "Option C": "v51_hybrid_gemini_groq"
+    },
+    "H-03": {
+      "Option A": "v51_hybrid_gemini_groq",
+      "Option B": "v51_gemini_only",
+      "Option C": "v51_groq_only"
+    },
+    "H-04": {
+      "Option A": "v51_gemini_only",
+      "Option B": "v51_hybrid_gemini_groq",
+      "Option C": "v51_groq_only"
+    },
+    "H-05": {
+      "Option A": "v51_gemini_only",
+      "Option B": "v51_groq_only",
+      "Option C": "v51_hybrid_gemini_groq"
+    },
+    "H-06": {
+      "Option A": "v51_groq_only",
+      "Option B": "v51_gemini_only",
+      "Option C": "v51_hybrid_gemini_groq"
+    },
+    "H-07": {
+      "Option A": "v51_gemini_only",
+      "Option B": "v51_hybrid_gemini_groq",
+      "Option C": "v51_groq_only"
+    },
+    "H-08": {
+      "Option A": "v51_gemini_only",
+      "Option B": "v51_hybrid_gemini_groq",
+      "Option C": "v51_groq_only"
+    },
+    "H-09": {
+      "Option A": "v51_groq_only",
+      "Option B": "v51_hybrid_gemini_groq",
+      "Option C": "v51_gemini_only"
+    },
+    "H-10": {
+      "Option A": "v51_hybrid_gemini_groq",
+      "Option B": "v51_groq_only",
+      "Option C": "v51_gemini_only"
+    }
+  }
+}

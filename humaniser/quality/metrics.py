@@ -8,8 +8,6 @@ from typing import Any
 
 import nltk
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
 from wordfreq import zipf_frequency
 
 from humaniser.config import HumaniserConfig
@@ -48,9 +46,16 @@ _PASSIVE_FILLER_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Three-part parallel list ("X, Y, and Z") heuristic
+# Flag ONLY rhetorical AI buzzword triads (e.g. "seamless, robust, and scalable"),
+# NEVER legitimate technical enumerations like "bills, shop receipts, and GST invoices" or "CSV, Excel, and XML"!
+_BUZZWORD = (
+    r"(?:seamless|robust|scalable|innovative|efficient|effective|comprehensive|dynamic|"
+    r"streamlined|actionable|holistic|transformative|pivotal|transparent|reliable|"
+    r"efficiency|reliability|scalability|flexibility|usability|sustainability|productivity|innovation)"
+)
 _TRIAD_RE = re.compile(
-    r"\b[A-Za-z][A-Za-z0-9\- ]{2,28},\s+[A-Za-z][A-Za-z0-9\- ]{2,28},\s+and\s+[A-Za-z][A-Za-z0-9\- ]{2,28}\b"
+    rf"\b{_BUZZWORD}\s*,\s*{_BUZZWORD}\s*,\s*and\s+{_BUZZWORD}\b",
+    re.IGNORECASE,
 )
 
 _VOWEL_GROUP_RE = re.compile(r"[aeiouy]+", re.IGNORECASE)
@@ -58,10 +63,26 @@ _VOWEL_GROUP_RE = re.compile(r"[aeiouy]+", re.IGNORECASE)
 
 @lru_cache(maxsize=2)
 def _load_embedding_model(model_name: str):
-    """Lazily load and cache the sentence-transformers embedding model."""
+    """Lazily load and cache the sentence-transformers embedding model (local cache first to avoid Hub network latency)."""
     from sentence_transformers import SentenceTransformer
 
-    return SentenceTransformer(model_name)
+    try:
+        return SentenceTransformer(model_name, local_files_only=True)
+    except Exception:
+        return SentenceTransformer(model_name)
+
+
+def is_embedding_model_loaded() -> bool:
+    """Return True if a sentence-transformers embedding model has been loaded in this process."""
+    return _load_embedding_model.cache_info().currsize > 0
+
+
+@lru_cache(maxsize=2048)
+def encode_text_cached(model_name: str, text: str) -> tuple[float, ...]:
+    """Encode and cache a normalized dense embedding vector for reuse across validators and coherence checks."""
+    model = _load_embedding_model(model_name)
+    vec = model.encode([text], normalize_embeddings=True, show_progress_bar=False)[0]
+    return tuple(float(x) for x in vec)
 
 
 def _count_syllables(word: str) -> int:
@@ -295,14 +316,17 @@ def semantic_similarity(
 
     if config.use_embeddings:
         try:
-            model = _load_embedding_model(config.embedding_model_name)
-            embs = model.encode([original, humanised], normalize_embeddings=True)
-            sim = float(np.dot(embs[0], embs[1]))
+            e1 = np.asarray(encode_text_cached(config.embedding_model_name, original), dtype=np.float32)
+            e2 = np.asarray(encode_text_cached(config.embedding_model_name, humanised), dtype=np.float32)
+            sim = float(np.dot(e1, e2))
             return round(min(1.0, max(0.0, sim)), 3), "embeddings"
         except Exception:
             pass
 
     try:
+        from sklearn.feature_extraction.text import TfidfVectorizer
+        from sklearn.metrics.pairwise import cosine_similarity
+
         vec = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
         mat = vec.fit_transform([original.lower(), humanised.lower()])
         sim = float(cosine_similarity(mat[0:1], mat[1:2])[0, 0])

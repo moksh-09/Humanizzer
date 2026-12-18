@@ -1,0 +1,53 @@
+{
+  "created_utc": "2026-12-17T19:32:57.091553+00:00",
+  "preview_mode": false,
+  "seed": 20261218,
+  "dataset_hash": "dad33cd5ffa34313fb6c7fb610cac3434d9aff9d485d9f081963803443e65b03",
+  "mapping": {
+    "V5-01": {
+      "Option A": "arm_c_ollama",
+      "Option B": "arm_a_gemini",
+      "Option C": "arm_b_alt"
+    },
+    "V5-02": {
+      "Option A": "arm_a_gemini",
+      "Option B": "arm_b_alt",
+      "Option C": "arm_c_ollama"
+    },
+    "V5-03": {
+      "Option A": "arm_c_ollama",
+      "Option B": "arm_a_gemini",
+      "Option C": "arm_b_alt"
+    },
+    "V5-04": {
+      "Option A": "arm_a_gemini",
+      "Option B": "arm_c_ollama",
+      "Option C": "arm_b_alt"
+    },
+    "V5-05": {
+      "Option A": "arm_a_gemini",
+      "Option B": "arm_b_alt",
+      "Option C": "arm_c_ollama"
+    },
+    "V5-06": {
+      "Option A": "arm_b_alt",
+      "Option B": "arm_a_gemini",
+      "Option C": "arm_c_ollama"
+    },
+    "V5-07": {
+      "Option A": "arm_a_gemini",
+      "Option B": "arm_c_ollama",
+      "Option C": "arm_b_alt"
+    },
+    "V5-08": {
+      "Option A": "arm_a_gemini",
+      "Option B": "arm_c_ollama",
+      "Option C": "arm_b_alt"
+    },
+    "V5-09": {
+      "Option A": "arm_b_alt",
+      "Option B": "arm_c_ollama",
+      "Option C": "arm_a_gemini"
+    }
+  }
+}

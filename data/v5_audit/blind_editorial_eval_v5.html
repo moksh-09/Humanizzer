@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>V5 Blind Multi-Provider Editorial Evaluation</title>
+<style>
+  :root {
+    --bg: #f8fafc; --card: #ffffff; --border: #cbd5e1; --ink: #0f172a;
+    --muted: #475569; --accent: #2563eb; --ok: #15803d; --warn: #b45309;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--ink); margin: 0; padding: 24px; line-height: 1.55; }
+  .container { max-width: 1120px; margin: 0 auto; }
+  header { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px 24px; margin-bottom: 18px; }
+  h1 { margin: 0 0 8px 0; font-size: 1.45rem; }
+  .sub { color: var(--muted); font-size: 0.94rem; margin: 0; }
+  .preview-banner { background: #fef3c7; border: 1px solid #f59e0b; color: #92400e;
+                    padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 0.92rem; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+              background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+              padding: 14px 18px; margin-bottom: 18px; }
+  .toolbar input { padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; }
+  button { background: var(--accent); color: #fff; border: none; border-radius: 6px; padding: 8px 14px;
+            cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+  button.secondary { background: #334155; }
+  button:hover { opacity: 0.92; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px 24px; margin-bottom: 18px; }
+  .meta { font-size: 0.85rem; color: var(--muted); margin-bottom: 10px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .ctx { background: #f1f5f9; border-left: 3px solid #94a3b8; padding: 8px 12px; font-size: 0.87rem;
+          color: var(--muted); margin: 8px 0; border-radius: 4px; }
+  .orig { background: #eff6ff; border: 1px solid #93c5fd; padding: 14px 16px; border-radius: 8px; margin: 12px 0; }
+  .orig h3, .opt h3 { margin: 0 0 6px 0; font-size: 0.95rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 14px; }
+  .opt { border: 1px solid var(--border); border-radius: 8px; padding: 14px; background: #fff; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.76rem; background: #e2e8f0; color: #334155; margin-left: 6px; }
+  .ratings { margin-top: 12px; border-top: 1px dashed var(--border); padding-top: 10px; font-size: 0.85rem; }
+  .row { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; }
+  select, textarea { border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-family: inherit; }
+  .overall { margin-top: 16px; padding: 14px; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; }
+  textarea { width: 100%; min-height: 54px; margin-top: 8px; }
+  .progress { font-weight: 600; color: var(--ok); }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>V5 Blind Multi-Provider Academic Editorial Evaluation</h1>
+    <p class="sub">
+      Model identities, quality scores, and validation diagnostics are hidden and option order (A / B / C) is randomized per passage.
+      Evaluate strictly on <strong>Grammar, Clarity, Coherence, Technical Precision, and Factual Preservation</strong>.
+      Prefer <em>Keep Original</em> whenever edits add no real editorial benefit or alter meaning.
+    </p>
+  </header>
+  
+  <div class="toolbar">
+    <div>
+      <label for="reviewerId"><strong>Reviewer ID:</strong></label>
+      <input id="reviewerId" type="text" value="reviewer_1" placeholder="e.g. reviewer_1" />
+      <span id="progressLabel" class="progress" style="margin-left:14px;">0 / 0 completed</span>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button onclick="exportJSON()">Export JSON</button>
+      <button class="secondary" onclick="exportCSV()">Export CSV</button>
+      <button class="secondary" onclick="resetDraft()">Reset Local Draft</button>
+    </div>
+  </div>
+  <div id="itemsRoot"></div>
+</div>
+
+<script>
+const ITEMS = [{"item_id": "V5-01", "domain": "academic", "section_title": "1 Introduction", "prev_context": "In order to develop predictive control algorithms for efficient energy management and monitoring for residential grid connected photovoltaic systems, accurate and reliable photovoltaic (PV) power forecasts are required. A PV yield prediction system is presented based on an irradiance forecast model and a PV model. The PV power forecast is obtained from the irradiance forecast using the PV model. T", "original_text": "Photovoltaic (PV) systems convert the radiation coming from the Sun to the Earth’s surface into electricity. Nowadays, PV systems are popular because they are pollution free, noise-free, reliable and durable. Due to global climate change, declining costs and financial incentives by governments for PV systems, the tendency of integrating photovoltaic systems into the grid has increased in the last decades. The high penetration of energy from PV systems makes smart grid management more challenging.", "next_context": "PV power generation depends upon meteorological conditions. When the weather is sunny, the power generated by the PV system is high; when the weather is partly cloudy or cloudy, it is low. Therefore, PV power generation is uncertain, intermittent and variable. In order to manage the uncertain and variable power generation by PV systems, PV power forecasts are used by grid operators for smart grid ", "options": [{"label": "Option A", "text": "Photovoltaic (PV) systems convert the radiation coming from the Sun to the Earth’s surface into electricity. Nowadays, PV systems are popular because they are pollution free, noise-free, reliable and durable. Due to global climate change, declining costs and financial incentives by governments for PV systems, the tendency of integrating photovoltaic systems into the grid has increased in the last decades. The high penetration of energy from PV systems makes smart grid management more challenging.", "identical_to_original": true}, {"label": "Option B", "text": "Photovoltaic (PV) systems convert the radiation coming from the Sun to the Earth’s surface into electricity. Nowadays, PV systems are popular because they are pollution free, noise-free, reliable and durable. Due to global climate change, declining costs and financial incentives by governments for PV systems, the tendency of integrating photovoltaic systems into the grid has increased in the last decades. The high penetration of energy from PV systems makes smart grid management more challenging.", "identical_to_original": true}, {"label": "Option C", "text": "Photovoltaic (PV) systems convert the radiation coming from the Sun to the Earth’s surface into electricity. Nowadays, PV systems are popular because they are pollution free, noise-free, reliable and durable. Due to global climate change, declining costs and financial incentives by governments for PV systems, the tendency of integrating photovoltaic systems into the grid has increased in the last decades. The high penetration of energy from PV systems makes smart grid management more challenging.", "identical_to_original": true}]}, {"item_id": "V5-02", "domain": "academic", "section_title": "2 State of the art photovoltaic yield prediction review", "prev_context": "In [2] the authors used the air temperature and relative humidity as predictors for daily forecasting of the irradiance in (kWh/m²/day) for Saudi Arabia using a feed forward neural network. They used four years of historic meteorological data (1998–2002) for training the network using the back propagation algorithm. The forecast model predicted the dayly irradiance with an absolute percentage erro", "original_text": "In [3] the authors proposed a the nonlinear auto-regressive neural network for predicting the irradiance at Sepang. They set the training sample size to 80%, validation sample size to 10% and testing sample size to 10% of one-year of historical global horizontal irradiance data. The number of neurons was set to 20 in the hidden layer and there were 20 delays on the predictor side. They achieved normalized mean square error of 16.51 × 10⁻³ in Jan- March, 5.871 × 10⁻³ in Apr-Jun, 18.24 × 10⁻³ in Jul-Sep and 9.12 × 10⁻³ in Oct-Dec.", "next_context": "Kardaskos and Alexiadis [4] proposed two seasonal auto-regressive integrated moving average (SARIMA) models and two artificial neural network models with multiple inputs for forecasting the photovoltaic power at different PV power plants in Greece. Two SARIMA models were compared with the persistence forecast model: a SARIMA model with an exogenous factor predicted the PV power with yearly normali", "options": [{"label": "Option A", "text": "In [3] the authors proposed a the nonlinear auto-regressive neural network for predicting the irradiance at Sepang. They set the training sample size to 80%, validation sample size to 10% and testing sample size to 10% of one-year of historical global horizontal irradiance data. The number of neurons was set to 20 in the hidden layer and there were 20 delays on the predictor side. They achieved normalized mean square error of 16.51 × 10⁻³ in Jan- March, 5.871 × 10⁻³ in Apr-Jun, 18.24 × 10⁻³ in Jul-Sep and 9.12 × 10⁻³ in Oct-Dec.", "identical_to_original": true}, {"label": "Option B", "text": "In [3] the authors proposed a the nonlinear auto-regressive neural network for predicting the irradiance at Sepang. They set the training sample size to 80%, validation sample size to 10% and testing sample size to 10% of one-year of historical global horizontal irradiance data. The number of neurons was set to 20 in the hidden layer and there were 20 delays on the predictor side. They achieved normalized mean square error of 16.51 × 10⁻³ in Jan- March, 5.871 × 10⁻³ in Apr-Jun, 18.24 × 10⁻³ in Jul-Sep and 9.12 × 10⁻³ in Oct-Dec.", "identical_to_original": true}, {"label": "Option C", "text": "In [3] the authors proposed a the nonlinear auto-regressive neural network for predicting the irradiance at Sepang. They set the training sample size to 80%, validation sample size to 10% and testing sample size to 10% of one-year of historical global horizontal irradiance data. The number of neurons was set to 20 in the hidden layer and there were 20 delays on the predictor side. They achieved normalized mean square error of 16.51 × 10⁻³ in Jan- March, 5.871 × 10⁻³ in Apr-Jun, 18.24 × 10⁻³ in Jul-Sep and 9.12 × 10⁻³ in Oct-Dec.", "identical_to_original": true}]}, {"item_id": "V5-03", "domain": "academic", "section_title": "1 Introduction", "prev_context": "We have developed a daily PV power forecast model for monitoring and managing residential grid connected PV systems considering limitations of feed in tariff. In Germany, public funding of feed in tariffs for PV system is going to be decreased in the next few years. Photovoltaic systems will not be allowed to feed in more than 70% of their maximum power generation. This limit is even lower for PV ", "original_text": "In Section 2, state of the art PV yield prediction methodology is reviewed. In Section 3, the new PV yield prediction methodology is proposed. The measures of accuracy used for evaluation and verification of the PV power global horizontal irradiance forecast are presented in Section 4. The meteorological data from Deustcher Wetterdienst used for forecasting the PV power and irradiance are discussed in Section 5. In Section 6, an irradiance forecast model based on neural network technology is presented. Feed forward neural network architecture is presented in Section 7. In Section 8, a PV model is presented which is used to convert an irradiance forecast into a PV power forecast. In Section 9, irradiance forecast and PV power forecast results and figures are presented. Finally, Section 10 concludes this paper.", "next_context": "Solar irradiance forecasts are important for solar resource assesment and management of energy demand. To encourage the solar forecasting development suitable for smart grid technologies and renewable integration, the Global Energy Forecasting Competition (GEFCom) was conducted by a team led by Dr. Tao Hong in 2012 and 2014 [1]. The techniques presented in these competitions were based on probabil", "options": [{"label": "Option A", "text": "In Section 2, state of the art PV yield prediction methodology is reviewed. In Section 3, the new PV yield prediction methodology is proposed. The measures of accuracy used for evaluation and verification of the PV power global horizontal irradiance forecast are presented in Section 4. The meteorological data from Deustcher Wetterdienst used for forecasting the PV power and irradiance are discussed in Section 5. In Section 6, an irradiance forecast model based on neural network technology is presented. Feed forward neural network architecture is presented in Section 7. In Section 8, a PV model is presented which is used to convert an irradiance forecast into a PV power forecast. In Section 9, irradiance forecast and PV power forecast results and figures are presented. Finally, Section 10 concludes this paper.", "identical_to_original": true}, {"label": "Option B", "text": "State of the art PV yield prediction methodology is reviewed in Section 2, while the new PV yield prediction methodology is proposed in Section 3. Section 4 presents the measures of accuracy used for evaluation and verification of the PV power global horizontal irradiance forecast. The meteorological data from Deustcher Wetterdienst used for forecasting the PV power and irradiance are discussed in Section 5, and Section 6 presents an irradiance forecast model based on neural network technology. Feed forward neural network architecture is presented in Section 7, followed by Section 8, which presents a PV model used to convert an irradiance forecast into a PV power forecast. Section 9 presents irradiance forecast and PV power forecast results and figures. Finally, Section 10 concludes this paper.", "identical_to_original": false}, {"label": "Option C", "text": "In Section 2, state of the art PV yield prediction methodology is reviewed. In Section 3, the new PV yield prediction methodology is proposed. The measures of accuracy used for evaluation and verification of the PV power global horizontal irradiance forecast are presented in Section 4. The meteorological data from Deustcher Wetterdienst used for forecasting the PV power and irradiance are discussed in Section 5. In Section 6, an irradiance forecast model based on neural network technology is presented. Feed forward neural network architecture is presented in Section 7. In Section 8, a PV model is presented which is used to convert an irradiance forecast into a PV power forecast. In Section 9, irradiance forecast and PV power forecast results and figures are presented. Finally, Section 10 concludes this paper.", "identical_to_original": true}]}, {"item_id": "V5-04", "domain": "technical", "section_title": "KEYS TO SOFTWARE DEVELOPMENT SUCCESS", "prev_context": "The recommended approach to software development, described in the preceding sections, has been developed and refined over many years specifically for the flight dynamics environment. The methodology itself is a product of the SEL's learning experience. The SEL has found the following to be the keys to success for any software development organization.", "original_text": "Understand the environment. Before defining or tailoring a methodology for your project or organization, determine the nature of the problem, the limits and capabilities of the staff, and the support software and hardware environment. Collect baseline measurements of staff effort, system size, development schedule, source code growth, software changes and errors, and computer usage.", "next_context": "Match the process to the environment. In planning a project or defining a standard methodology, use your understanding of the people, environment, and problem domain to select and tailor the software process. There must be a match. Be sure that the elements of the process have a rationale and can be enforced. If you don't intend to or cannot enforce a standard or a procedure, do not include it in ", "options": [{"label": "Option A", "text": "Understand the environment. Before defining or tailoring a methodology for your project or organization, determine the nature of the problem, the limits and capabilities of the staff, and the support software and hardware environment. Collect baseline measurements of staff effort, system size, development schedule, source code growth, software changes and errors, and computer usage.", "identical_to_original": true}, {"label": "Option B", "text": "Understand the environment. Before defining or tailoring a methodology for your project or organization, determine the nature of the problem, the limits and capabilities of the staff, and the support software and hardware environment. Collect baseline measurements of staff effort, system size, development schedule, source code growth, software changes and errors, and computer usage.", "identical_to_original": true}, {"label": "Option C", "text": "Understand the environment. Before defining or tailoring a methodology for your project or organization, determine the nature of the problem, the limits and capabilities of the staff, and the support software and hardware environment. Collect baseline measurements of staff effort, system size, development schedule, source code growth, software changes and errors, and computer usage.", "identical_to_original": true}]}, {"item_id": "V5-05", "domain": "technical", "section_title": "KEYS TO SOFTWARE DEVELOPMENT SUCCESS", "prev_context": "Experiment to improve the process. Once a comfortable match between the process and environment is defined, stretch it, a little at a time, to improve it continuously. Identify candidate areas for improvement, experiment with new techniques or extensions to the process, and measure the impact. Based on a goal of improving the process and/or product, select candidate extensions with a high likeliho", "original_text": "Don't attempt to use excessively foreign technology. Although minor improvements to the standard process can be easily shared from one organization to another, carefully consider major changes. Do not select and attempt a significantly different technology just because it was successful in other situations. The technology, and the risk that accompanies its adoption, must suit the local environment.", "next_context": "As standard practice, the SEL records lessons learned on successful and unsuccessful projects. The following DOs and DON'Ts, which were derived from flight dynamics project experience, are key to project success.", "options": [{"label": "Option A", "text": "Don't attempt to use excessively foreign technology. Although minor improvements to the standard process can be easily shared from one organization to another, carefully consider major changes. Do not select and attempt a significantly different technology just because it was successful in other situations. The technology, and the risk that accompanies its adoption, must suit the local environment.", "identical_to_original": true}, {"label": "Option B", "text": "Don't attempt to use excessively foreign technology. Although minor improvements to the standard process can be easily shared from one organization to another, carefully consider major changes. Do not select and attempt a significantly different technology just because it was successful in other situations. The technology, and the risk that accompanies its adoption, must suit the local environment.", "identical_to_original": true}, {"label": "Option C", "text": "Don't attempt to use excessively foreign technology. Although minor improvements to the standard process can be easily shared from one organization to another, carefully consider major changes. Do not select and attempt a significantly different technology just because it was successful in other situations. The technology, and the risk that accompanies its adoption, must suit the local environment.", "identical_to_original": true}]}, {"item_id": "V5-06", "domain": "technical", "section_title": "3. Hardware architecture", "prev_context": "The controller shall obtain a level measurement every 10 seconds and update the local display at least once per minute. Flow measurements shall be accumulated over 60-second intervals. If a valid estimate of stored water falls below 20% of the configured capacity, the system shall activate a low-level warning. A warning shall not be cleared until the level rises above 25%, thereby avoiding repeate", "original_text": "The architecture comprises a sensing layer, a processing layer and a presentation layer. The sensing layer contains an ultrasonic distance sensor mounted above the maximum water surface and a pulse-output flow meter installed at the tank outlet. The microcontroller reads the sensor signals, performs basic filtering and maintains a timestamped record of the calculated values. The presentation layer consists of an LCD and a status indicator. A wireless connection is optional and is used only for transferring summaries and alert messages.", "next_context": "The sensor must be positioned so that the ultrasonic beam does not strike the tank wall or a nearby pipe. Condensation and irregular water surfaces may cause invalid echoes. For this reason, readings outside the calibrated distance range are discarded instead of being treated as a completely empty tank. The proposed enclosure is located away from direct water contact. Installation near mains-power", "options": [{"label": "Option A", "text": "The architecture comprises a sensing layer, a processing layer and a presentation layer. The sensing layer contains an ultrasonic distance sensor mounted above the maximum water surface and a pulse-output flow meter installed at the tank outlet. The microcontroller reads the sensor signals, performs basic filtering and maintains a timestamped record of the calculated values. The presentation layer consists of an LCD and a status indicator. A wireless connection is optional and is used only for transferring summaries and alert messages.", "identical_to_original": true}, {"label": "Option B", "text": "The architecture comprises a sensing layer, a processing layer and a presentation layer. The sensing layer contains an ultrasonic distance sensor mounted above the maximum water surface and a pulse-output flow meter installed at the tank outlet. The microcontroller reads the sensor signals, performs basic filtering and maintains a timestamped record of the calculated values. The presentation layer consists of an LCD and a status indicator. A wireless connection is optional and is used only for transferring summaries and alert messages.", "identical_to_original": true}, {"label": "Option C", "text": "The architecture comprises a sensing layer, a processing layer and a presentation layer. The sensing layer contains an ultrasonic distance sensor mounted above the maximum water surface and a pulse-output flow meter installed at the tank outlet. The microcontroller reads the sensor signals, performs basic filtering and maintains a timestamped record of the calculated values. The presentation layer consists of an LCD and a status indicator. A wireless connection is optional and is used only for transferring summaries and alert messages.", "identical_to_original": true}]}, {"item_id": "V5-07", "domain": "technical", "section_title": "6. Verification plan", "prev_context": "The verification process is divided into sensor calibration, rule-based software testing and integrated system testing. Calibration would compare measured distance against known reference heights and compare counted flow pulses against known reference volumes. Software tests would inject predefined values directly into the processing functions, thereby allowing threshold behaviour to be examined w", "original_text": "The following matrix specifies hypothetical test inputs and expected outputs, not observed results. Each case is intended to isolate a distinct requirement. A successful future implementation would need to record the actual output, timestamp and pass or fail status for every execution.", "next_context": "The current design assumes a rectangular tank and a stable mounting position for the distance sensor. A cylindrical or irregular tank would require a different volume calculation or a calibration lookup table. The proposed flow rule cannot distinguish a genuine leak from all legitimate uses of water. Consequently, the device should not be described as a definitive leak detector. It can identify a ", "options": [{"label": "Option A", "text": "The following matrix specifies hypothetical test inputs and expected outputs, rather than observed results. Each test case isolates a distinct requirement. A successful future implementation must record the actual output, timestamp, and pass or fail status for every execution.", "identical_to_original": false}, {"label": "Option B", "text": "The following matrix specifies hypothetical test inputs and expected outputs, not observed results. Each case is intended to isolate a distinct requirement. A successful future implementation would need to record the actual output, timestamp and pass or fail status for every execution.", "identical_to_original": true}, {"label": "Option C", "text": "The following matrix specifies hypothetical test inputs and expected outputs, not observed results. Each case is intended to isolate a distinct requirement. A successful future implementation would need to record the actual output, timestamp and pass or fail status for every execution.", "identical_to_original": true}]}, {"item_id": "V5-08", "domain": "mixed_technical_academic", "section_title": "4.3 Security", "prev_context": "The server architecture allows easy recovery in the event of a machine failure. Data is sent over the network sparingly, with less than 20 percent used. Physical limits on the capacity of a city makes added load on the server less concerning. The amount of data stored is also relatively small. Thus, while our system was not designed to scale, we can easily scale to a city with 5x more buses, with ", "original_text": "Our system addresses some security concerns. Sensitive data such CharlieCard IDs and payment data is not sent over the network. Video frames, which can have identifying information, are not stored on the servers. However, video frames are still sent over the network and can be intercepted.", "next_context": "Bus reliability and passenger comfort are paramount in a customer-driven system like the MBTA bus network. MassRTTC is a integrated real-time control system for the MBTA bus network that is designed to provide frequent service, decrease headway variability, and maintain passenger comfort.", "options": [{"label": "Option A", "text": "Our system addresses some security concerns. Sensitive data such CharlieCard IDs and payment data is not sent over the network. Video frames, which can have identifying information, are not stored on the servers. However, video frames are still sent over the network and can be intercepted.", "identical_to_original": true}, {"label": "Option B", "text": "Our system addresses some security concerns. Sensitive data such CharlieCard IDs and payment data is not sent over the network. Video frames, which can have identifying information, are not stored on the servers. However, video frames are still sent over the network and can be intercepted.", "identical_to_original": true}, {"label": "Option C", "text": "Our system addresses some security concerns. Sensitive data such CharlieCard IDs and payment data is not sent over the network. Video frames, which can have identifying information, are not stored on the servers. However, video frames are still sent over the network and can be intercepted.", "identical_to_original": true}]}, {"item_id": "V5-09", "domain": "mixed_technical_academic", "section_title": "5 Conclusion", "prev_context": "Our system addresses some security concerns. Sensitive data such CharlieCard IDs and payment data is not sent over the network. Video frames, which can have identifying information, are not stored on the servers. However, video frames are still sent over the network and can be intercepted.", "original_text": "Bus reliability and passenger comfort are paramount in a customer-driven system like the MBTA bus network. MassRTTC is a integrated real-time control system for the MBTA bus network that is designed to provide frequent service, decrease headway variability, and maintain passenger comfort.", "next_context": "MassRTTC collects data on service frequency, route coverage, passenger load, and network value from MBTA buses, and uses the data to evaluate whether it is meeting MBTAs service targets for reliability, coverage, and comfort. It can handle cases of high demand, route unavailability, and other unexpected events. Our system can scale to 5 times bigger bus networks with the same network and server re", "options": [{"label": "Option A", "text": "Bus reliability and passenger comfort are paramount in a customer‑driven system such as the MBTA bus network. MassRTTC integrates real‑time control for the MBTA bus network to provide frequent service, reduce headway variability, and maintain passenger comfort.", "identical_to_original": false}, {"label": "Option B", "text": "Bus reliability and passenger comfort are paramount in a customer-driven system like the MBTA bus network. MassRTTC, an integrated real-time control system for the MBTA bus network, aims to provide frequent service and decrease headway variability while maintaining passenger comfort.", "identical_to_original": false}, {"label": "Option C", "text": "Bus reliability and passenger comfort are paramount in a customer-driven system like the MBTA bus network. MassRTTC provides an integrated real-time control system for the MBTA bus network to deliver frequent service, decrease headway variability, and maintain passenger comfort.", "identical_to_original": false}]}];
+const STORAGE_KEY = "v5_blind_editorial_eval_v1";
+let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+
+const DIMS = [
+  ["grammar", "Grammar (1-5)"],
+  ["clarity", "Clarity (1-5)"],
+  ["coherence", "Coherence (1-5)"],
+  ["technical_precision", "Technical Precision (1-5)"],
+  ["factual_preservation", "Factual Preservation"]
+];
+
+function saveState() {
+  state._reviewer_id = document.getElementById("reviewerId").value || "reviewer_1";
+  state._updated_utc = new Date().toISOString();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  updateProgress();
+}
+
+function updateProgress() {
+  let done = 0;
+  for (const it of ITEMS) {
+    if (state[it.item_id] && state[it.item_id].best_choice) done++;
+  }
+  document.getElementById("progressLabel").textContent = `${done} / ${ITEMS.length} completed`;
+}
+
+function setField(itemId, key, val) {
+  state[itemId] = state[itemId] || { ratings: {} };
+  state[itemId][key] = val;
+  saveState();
+}
+
+function setDim(itemId, optLabel, dim, val) {
+  state[itemId] = state[itemId] || { ratings: {} };
+  state[itemId].ratings = state[itemId].ratings || {};
+  state[itemId].ratings[optLabel] = state[itemId].ratings[optLabel] || {};
+  state[itemId].ratings[optLabel][dim] = val;
+  saveState();
+}
+
+function esc(s) {
+  return String(s || "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+}
+
+function render() {
+  if (state._reviewer_id) document.getElementById("reviewerId").value = state._reviewer_id;
+  const root = document.getElementById("itemsRoot");
+  root.innerHTML = ITEMS.map((it, idx) => {
+    const cur = state[it.item_id] || { ratings: {} };
+    const optsHtml = it.options.map(opt => {
+      const r = (cur.ratings && cur.ratings[opt.label]) || {};
+      const badge = opt.identical_to_original ? '<span class="badge">Identical to Original</span>' : '';
+      const dimRows = DIMS.map(([dk, dlabel]) => {
+        const optsSel = dk === "factual_preservation"
+          ? [["", "--"], ["preserved", "Preserved"], ["minor_drift", "Minor Drift"], ["error", "Factual Error"], ["unsure", "Unable to Judge"]]
+          : [["", "--"], ["5", "5 - Excellent"], ["4", "4 - Good"], ["3", "3 - Acceptable"], ["2", "2 - Weak"], ["1", "1 - Poor"]];
+        const optionsMarkup = optsSel.map(([v, t]) =>
+          `<option value="${v}" ${r[dk] === v ? "selected" : ""}>${t}</option>`
+        ).join("");
+        return `<div class="row"><span>${dlabel}</span><select onchange="setDim('${it.item_id}','${opt.label}','${dk}',this.value)">${optionsMarkup}</select></div>`;
+      }).join("");
+      return `<div class="opt">
+        <h3>${esc(opt.label)} ${badge}</h3>
+        <div>${esc(opt.text)}</div>
+        <div class="ratings">${dimRows}</div>
+      </div>`;
+    }).join("");
+
+    const bestOpts = [
+      ["", "-- Select Best Version --"],
+      ["Original", "Keep Original (Best / No Edit Needed)"],
+      ...it.options.map(o => [o.label, o.label]),
+      ["Tie", "Equal / Tie"],
+      ["Unable", "Unable to Judge"]
+    ].map(([v, t]) => `<option value="${v}" ${cur.best_choice === v ? "selected" : ""}>${t}</option>`).join("");
+
+    return `<section class="card">
+      <div class="meta">
+        <strong>Passage ${idx + 1} of ${ITEMS.length} (${esc(it.item_id)})</strong>
+        <span>Domain: ${esc(it.domain)}</span>
+        <span>Section: ${esc(it.section_title)}</span>
+      </div>
+      ${it.prev_context ? `<div class="ctx"><strong>Preceding context:</strong> ${esc(it.prev_context)}</div>` : ""}
+      <div class="orig">
+        <h3>Original Paragraph</h3>
+        <div>${esc(it.original_text)}</div>
+      </div>
+      ${it.next_context ? `<div class="ctx"><strong>Following context:</strong> ${esc(it.next_context)}</div>` : ""}
+      <div class="grid">${optsHtml}</div>
+      <div class="overall">
+        <div class="row">
+          <label><strong>Overall Best Choice:</strong></label>
+          <select onchange="setField('${it.item_id}','best_choice',this.value)">${bestOpts}</select>
+        </div>
+        <textarea placeholder="Optional reviewer notes (e.g., grammar fix quality, factual drift, unnecessary edits)..."
+          onchange="setField('${it.item_id}','comment',this.value)">${esc(cur.comment || "")}</textarea>
+      </div>
+    </section>`;
+  }).join("");
+  updateProgress();
+}
+
+function exportJSON() {
+  saveState();
+  const payload = {
+    schema_version: "v5_blind_human_annotations_v1",
+    reviewer_id: state._reviewer_id || "reviewer_1",
+    exported_utc: new Date().toISOString(),
+    annotations: Object.fromEntries(ITEMS.map(it => [it.item_id, state[it.item_id] || {}]))
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `v5_blind_eval_${payload.reviewer_id}.json`;
+  a.click();
+}
+
+function exportCSV() {
+  saveState();
+  const rows = [["reviewer_id", "item_id", "best_choice", "comment"]];
+  for (const it of ITEMS) {
+    const cur = state[it.item_id] || {};
+    rows.push([
+      state._reviewer_id || "reviewer_1",
+      it.item_id,
+      cur.best_choice || "",
+      (cur.comment || "").replace(/"/g, '""')
+    ]);
+  }
+  const csv = rows.map(r => r.map(c => `"${c}"`).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `v5_blind_eval_${state._reviewer_id || "reviewer_1"}.csv`;
+  a.click();
+}
+
+function resetDraft() {
+  if (confirm("Clear saved local annotations in this browser?")) {
+    localStorage.removeItem(STORAGE_KEY);
+    state = {};
+    render();
+  }
+}
+
+document.getElementById("reviewerId").addEventListener("change", saveState);
+render();
+</script>
+</body>
+</html>
