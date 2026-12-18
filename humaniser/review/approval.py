@@ -13,8 +13,10 @@ from typing import Any
 from humaniser.config import (
     ENGINE_VERSION_V3,
     ENGINE_VERSION_V4,
+    ENGINE_VERSION_V6,
     PROMPT_VERSION_V3,
     PROMPT_VERSION_V4,
+    PROMPT_VERSION_V6,
     HumaniserConfig,
 )
 from humaniser.ingest.docx_reader import read_docx
@@ -104,11 +106,18 @@ def save_approval_manifest(
     out.parent.mkdir(parents=True, exist_ok=True)
     summary_stats = compute_summary_stats(model.target_blocks)
 
+    if config.engine == "v6":
+        schema_ver, eng_ver, prm_ver = "6.0", ENGINE_VERSION_V6, PROMPT_VERSION_V6
+    elif config.engine == "v4":
+        schema_ver, eng_ver, prm_ver = "4.0", ENGINE_VERSION_V4, PROMPT_VERSION_V4
+    else:
+        schema_ver, eng_ver, prm_ver = "3.0", ENGINE_VERSION_V3, PROMPT_VERSION_V3
+
     payload: dict[str, Any] = {
-        "schema_version": "4.0" if config.engine == "v4" else "3.0",
+        "schema_version": schema_ver,
         "engine": config.engine,
-        "engine_version": ENGINE_VERSION_V4 if config.engine == "v4" else ENGINE_VERSION_V3,
-        "prompt_version": PROMPT_VERSION_V4 if config.engine == "v4" else PROMPT_VERSION_V3,
+        "engine_version": eng_ver,
+        "prompt_version": prm_ver,
         "git_commit": _get_git_commit(),
         "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "source_path": str(Path(model.source_path).resolve()),
@@ -261,7 +270,7 @@ def apply_approval_manifest(
     integrity = verify_exported_docx_integrity(
         manifest["source_path"],
         written,
-        manifest_path=None,
+        manifest_path=manifest_path if decisions_path is None else None,
         writeback_mode=cfg.normalized_writeback_mode(),
     )
     counts["integrity_errors"] = [f["message"] for f in integrity]

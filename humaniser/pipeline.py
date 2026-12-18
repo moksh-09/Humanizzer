@@ -12,9 +12,11 @@ import tracemalloc
 from typing import Any, Callable
 
 from humaniser.config import HumaniserConfig
+from humaniser.engine.collaborative_v6 import edit_paragraph_v6
 from humaniser.engine.editor_v4 import edit_paragraph_v4
 from humaniser.engine.optimizer import optimize_paragraph
 from humaniser.ingest.docx_reader import read_docx
+from humaniser.linguistic.multilevel import DocumentLinguisticProfile, analyze_document_l6
 from humaniser.llm.provider import (
     LLMProvider,
     PreflightResult,
@@ -23,6 +25,7 @@ from humaniser.llm.provider import (
     create_llm_provider,
 )
 from humaniser.quality.coverage import compute_document_coverage
+from humaniser.quality.document_review_v6 import run_v6_document_review
 from humaniser.quality.document_validator import (
     validate_document_globally,
     verify_exported_docx_integrity,
@@ -31,6 +34,7 @@ from humaniser.quality.metrics import is_embedding_model_loaded
 from humaniser.quality.report import generate_html_report
 from humaniser.quality.section_validator import validate_sections
 from humaniser.quality.table_review import review_table_content
+from humaniser.quality.v6_reports import write_v6_companion_reports
 from humaniser.review.approval import save_approval_manifest
 from humaniser.semantic.context import build_context_packs
 from humaniser.semantic.entailment import is_nli_model_loaded
@@ -55,6 +59,7 @@ class PipelineResult:
     quota_halted: bool = False
     awaiting_approval: bool = False
     upgrade_hint: str | None = None
+    v6_companion_reports: dict[str, Path] = field(default_factory=dict)
 
 
 class HumaniserPipeline:
@@ -135,21 +140,31 @@ class HumaniserPipeline:
         if not preflight.ok:
             raise RuntimeError(f"Preflight verification failed: {preflight.message}")
         secondary_preflight: PreflightResult | None = None
-        if self.secondary_llm is not None and self.config.verify_api_preflight:
-            secondary_preflight = self.secondary_llm.preflight_check()
+        active_secondary = self.secondary_llm
+        if active_secondary is not None and self.config.verify_api_preflight:
+            secondary_preflight = active_secondary.preflight_check()
             if not secondary_preflight.ok:
-                raise RuntimeError(
-                    f"Secondary hybrid provider preflight failed ({self.secondary_llm.name}): {secondary_preflight.message}"
-                )
+                if self.config.engine == "v6":
+                    # Graceful degradation in V6 hybrid: fall back to verified primary instead of aborting
+                    active_secondary = None
+                else:
+                    raise RuntimeError(
+                        f"Secondary hybrid provider preflight failed ({active_secondary.name}): {secondary_preflight.message}"
+                    )
 
         model = read_docx(in_path, self.config)
         targets = model.target_blocks
 
-        # Phase 2 (V4): Build cached L4–L6 hierarchical context packs (0 API calls by default)
+        # Phase 2 (V4/V6): Build cached L4–L6 hierarchical context packs (0 API calls by default)
         context_packs: dict[str, ContextPack] = (
             build_context_packs(model, self.config, llm=self.llm)
-            if self.config.engine == "v4"
+            if self.config.engine in ("v4", "v6")
             else {}
+        )
+        doc_ling_profile: DocumentLinguisticProfile | None = (
+            analyze_document_l6([(b.block_id, b.section_title or "Document", b.text) for b in targets])
+            if self.config.engine == "v6"
+            else None
         )
 
         recent_families: list[str] = []
@@ -182,7 +197,7 @@ class HumaniserPipeline:
                 continue
 
             try:
-                if self.config.engine == "v4":
+                if self.config.engine in ("v4", "v6"):
                     pack = context_packs.get(
                         block.block_id,
                         ContextPack(
@@ -192,19 +207,34 @@ class HumaniserPipeline:
                         ),
                     )
                     remaining = max(0, effective_doc_budget - doc_calls_used)
-                    v4_res = edit_paragraph_v4(
-                        block.text,
-                        context_pack=pack,
-                        config=self.config,
-                        llm=self.llm,
-                        profile=self.profile,
-                        recent_families=recent_families,
-                        doc_opener_counts=doc_opener_counts,
-                        remaining_call_budget=remaining,
-                        seed=self.config.seed + idx * 31,
-                        block_type=block.block_type,
-                        secondary_llm=self.secondary_llm,
-                    )
+                    if self.config.engine == "v6":
+                        v4_res = edit_paragraph_v6(
+                            block.text,
+                            context_pack=pack,
+                            config=self.config,
+                            llm=self.llm,
+                            profile=self.profile,
+                            recent_families=recent_families,
+                            doc_opener_counts=doc_opener_counts,
+                            remaining_call_budget=remaining,
+                            block_type=block.block_type,
+                            secondary_llm=active_secondary,
+                            doc_profile=doc_ling_profile,
+                        )
+                    else:
+                        v4_res = edit_paragraph_v4(
+                            block.text,
+                            context_pack=pack,
+                            config=self.config,
+                            llm=self.llm,
+                            profile=self.profile,
+                            recent_families=recent_families,
+                            doc_opener_counts=doc_opener_counts,
+                            remaining_call_budget=remaining,
+                            seed=self.config.seed + idx * 31,
+                            block_type=block.block_type,
+                            secondary_llm=active_secondary,
+                        )
                     doc_calls_used += v4_res.api_calls_used
                     for rk, rv in (v4_res.api_call_breakdown or {}).items():
                         calls_by_round[rk] += rv
@@ -302,12 +332,21 @@ class HumaniserPipeline:
             except QuotaExhaustedError as exc:
                 quota_halted = True
                 block.approval_status = "kept_original"
+                block.retention_reason = "quota_exhausted"
                 block.humanised_text = block.text
                 block.quality_warnings.append(f"Quota exhausted: {exc}")
                 continue
 
-        # Phases 9 & 10 (V4): Section-level and global document-level consistency validation (flags only)
-        if self.config.engine == "v4":
+        # Phases 9/10 (V4) & Phase 12 (V6): Section-level and global document-level consistency review (flags only)
+        if self.config.engine == "v6":
+            sec_f, doc_f, doc_ling_profile = run_v6_document_review(
+                model, self.config, doc_profile=doc_ling_profile
+            )
+            if self.config.enable_section_validation:
+                model.section_findings = sec_f
+            if self.config.enable_document_validation:
+                model.document_findings = doc_f
+        elif self.config.engine == "v4":
             if self.config.enable_section_validation:
                 model.section_findings = validate_sections(model, self.config)
             if self.config.enable_document_validation:
@@ -403,7 +442,7 @@ class HumaniserPipeline:
                 table_findings=model.table_review_findings,
                 exported_block_ids=exported_ids,
             )
-            if self.config.engine == "v4" and self.config.enable_document_validation:
+            if self.config.engine in ("v4", "v6") and self.config.enable_document_validation:
                 export_findings = verify_exported_docx_integrity(
                     in_path,
                     written_docx,
@@ -428,6 +467,12 @@ class HumaniserPipeline:
                 model, self.config, rep_path, api_usage=api_usage
             )
 
+        v6_reports: dict[str, Path] = {}
+        if self.config.engine == "v6" and self.config.v6_generate_companion_reports:
+            v6_reports = write_v6_companion_reports(
+                model, self.config, out_path, api_usage=api_usage, doc_profile=doc_ling_profile
+            )
+
         return PipelineResult(
             model=model,
             output_docx=written_docx,
@@ -441,4 +486,5 @@ class HumaniserPipeline:
             quota_halted=quota_halted,
             awaiting_approval=awaiting,
             upgrade_hint=self.llm.upgrade_hint,
+            v6_companion_reports=v6_reports,
         )

@@ -40,9 +40,27 @@ _LIMITATION_RE = re.compile(
 )
 _FUTURE_WORK_RE = re.compile(
     r"\b(future\s+(?:work|scope)|will\s+(?:require|expand|extend|add|support)|"
-    r"broader\s+testing\s+will|next\s+version|in\s+future|planned\s+work)\b",
+    r"broader\s+testing\s+will|next\s+version|in\s+future|planned\s+work|"
+    r"(?:plans?|planned|intends?|intended|aims?|proposes?|proposed)\s+to|"
+    r"remains?\s+to\s+be|not\s+in\s+place\s+yet)\b",
     re.IGNORECASE,
 )
+_CONTROL_PROSPECTIVE_LEMMAS = {
+    "plan",
+    "intend",
+    "aim",
+    "expect",
+    "hope",
+    "propose",
+    "want",
+    "need",
+    "try",
+    "seek",
+    "schedule",
+    "design",
+    "fail",
+    "refuse",
+}
 _EXAMPLE_RE = re.compile(r"\b(for\s+example|for\s+instance|such\s+as|e\.g\.)\b", re.IGNORECASE)
 _HYPOTHESIS_RE = re.compile(r"\b(hypothesize|hypothesis|we\s+expect|expected\s+to|if\s+.*\s+would)\b", re.IGNORECASE)
 _OPINION_RE = re.compile(r"\b(arguably|we\s+believe|preferable|in\s+our\s+view)\b", re.IGNORECASE)
@@ -185,7 +203,8 @@ _LEADING_SUBORD_RE = re.compile(
     re.IGNORECASE,
 )
 _MID_SUBORD_RE = re.compile(
-    r"^(.{12,}?)(?:,\s*|\s+)(only\s+if|only\s+when|strictly\s+when|because|since|although|though|whereas|while|if|when|whenever|unless|until|before|after)\s+(.{12,})$",
+    r"^(.{12,}?)(?:,\s*(only\s+if|only\s+when|strictly\s+when|because|since|although|though|whereas|while|if|when|whenever|unless|until|before|after|so(?!\s+that\b))|"
+    r"\s+(only\s+if|only\s+when|strictly\s+when|because|since|although|though|whereas|while|if|when|whenever|unless|until|before|after))\s+(.{12,})$",
     re.IGNORECASE,
 )
 
@@ -334,8 +353,8 @@ def _pre_split_subordinate_clauses(
             m_mid = _MID_SUBORD_RE.match(txt)
             if m_mid:
                 head_part = m_mid.group(1).strip()
-                cue_raw = m_mid.group(2).lower()
-                sub_part = m_mid.group(3).strip()
+                cue_raw = (m_mid.group(2) or m_mid.group(3) or "").lower()
+                sub_part = m_mid.group(4).strip()
                 resolved = _resolve_cue(cue_raw)
                 if resolved and _looks_like_finite_clause(head_part, nlp) and _looks_like_finite_clause(sub_part, nlp):
                     rel_type, direction, excl, neg = resolved
@@ -892,19 +911,63 @@ def _extract_atomic_clauses_spacy(
         # Strip the bare conjunction marker (and coupled 'only' in 'only if'/'only when') from the atomic proposition's text
         display_toks = [t for t in toks if t != mark_tok and t != only_prefix_tok]
 
-        # Propagate shared subject AND in-scope governing modal/negation onto coordinated predicate!
+        # Propagate shared subject AND in-scope governing modal/negation OR matrix control/prospective frame ('plan to', 'intend to')!
         subj_str = head_subjects.get(h.i, "")
         inherited_subj = ""
         inherited_ops = ""
+        extra_scope_ops: list[str] = []
+
+        # Detect if this clause itself contains an active/passive prospective control verb governing an xcomp ('plan to tune')
+        for xch in h.children:
+            if xch.dep_ == "xcomp" and h.lemma_.lower() in _CONTROL_PROSPECTIVE_LEMMAS:
+                if any(xc.lower_ == "to" for xc in xch.children):
+                    extra_scope_ops.append(f"prospective:{h.lemma_.lower()}_to")
+                    break
+
         if not subj_str and h.dep_ == "conj":
+            # Check whether h is a coordinated infinitival under a prospective control verb:
+            # Case A: h attaches under xcomp ("We plan to [tune X and let Y]") -> coord_root.dep_ == "xcomp", matrix_v = coord_root.head
+            # Case B: spaCy attaches bare infinitive directly as conj of matrix verb ("We plan to tune X, [allow Y], and [add Z]")
+            coord_root = h
+            while coord_root.dep_ == "conj" and coord_root.head != coord_root:
+                coord_root = coord_root.head
+            matrix_v = None
+            matrix_has_to_xcomp = False
+            if coord_root.dep_ == "xcomp":
+                matrix_v = coord_root.head
+                matrix_has_to_xcomp = any(xc.lower_ == "to" for xc in coord_root.children)
+            elif (
+                coord_root.lemma_.lower() in _CONTROL_PROSPECTIVE_LEMMAS
+                and h.lemma_.lower() not in _CONTROL_PROSPECTIVE_LEMMAS
+                and h.tag_ in ("VB", "VBP")
+            ):
+                xch_to = next(
+                    (xc for xc in coord_root.children if xc.dep_ == "xcomp" and any(t.lower_ == "to" for t in xc.children)),
+                    None,
+                )
+                if xch_to is not None:
+                    matrix_v = coord_root
+                    matrix_has_to_xcomp = True
+
             anc = h.head
             while anc.i not in head_subjects and anc.head != anc:
                 anc = anc.head
             inherited_subj = head_subjects.get(anc.i, "")
             subj_str = inherited_subj
 
+            # Walk matrix subject directly if matrix_v wasn't in clause_heads (e.g. ccomp under another ROOT)
+            if not inherited_subj and matrix_v is not None:
+                m_subjs = [
+                    " ".join(t.text for t in c.subtree)
+                    for c in matrix_v.children
+                    if c.dep_ in ("nsubj", "nsubjpass", "csubj", "expl")
+                ]
+                if m_subjs:
+                    inherited_subj = "; ".join(m_subjs)
+                    subj_str = inherited_subj
+
             # GRAMMATICAL SCOPE BOUNDARY CHECK (NOT keyword matching!):
-            # Propagate parent's modal/negation ONLY when:
+            # Propagate parent's modal/negation or matrix control verb ('plan to', 'intend to') ONLY when:
             # (a) conjunction is non-contrastive ('and'/'or'/'nor', NOT 'but'/'yet'),
             # (b) this coordinated predicate has NO own modal/aux/negation, AND
             # (c) this predicate is non-finite/bare infinitive/participle (VB/VBG/VBN), NOT an independently inflected finite verb (VBZ/VBD)!
@@ -920,14 +983,30 @@ def _extract_atomic_clauses_spacy(
             ]
             # Also check if an explicit modal auxiliary sits inside this predicate's owned tokens (e.g. 'and may cache verified sessions')
             own_modal_in_toks = any(t.text.lower() in _MODAL_VERBS for t in display_toks)
-            if (
-                cc_between not in ("but", "yet")
-                and not own_ops
-                and not own_modal_in_toks
-                and h.tag_ in ("VB", "VBG", "VBN")
-                and anc.i in head_modal_neg_prefix
-            ):
-                inherited_ops = head_modal_neg_prefix[anc.i]
+            if cc_between not in ("but", "yet") and not own_ops and not own_modal_in_toks and h.tag_ in ("VB", "VBP", "VBG", "VBN"):
+                if (
+                    matrix_v is not None
+                    and matrix_v.lemma_.lower() in _CONTROL_PROSPECTIVE_LEMMAS
+                    and matrix_has_to_xcomp
+                ):
+                    # Capture exact matrix control prefix: [aux/neg/adv before matrix_v] + matrix_v + 'to'
+                    m_mods = sorted(
+                        [
+                            c
+                            for c in matrix_v.children
+                            if c.i < matrix_v.i
+                            and (
+                                c.dep_ in ("aux", "auxpass", "neg")
+                                or (c.dep_ == "advmod" and c.lower_ in ("also", "never", "still", "currently"))
+                            )
+                        ],
+                        key=lambda x: x.i,
+                    )
+                    m_prefix_parts = [c.text for c in m_mods] + [matrix_v.text, "to"]
+                    inherited_ops = " ".join(m_prefix_parts)
+                    extra_scope_ops.append(f"prospective:{matrix_v.lemma_.lower()}_to")
+                elif anc.i in head_modal_neg_prefix:
+                    inherited_ops = head_modal_neg_prefix[anc.i]
 
         clause_text = _clean_clause_text(display_toks)
 
@@ -951,14 +1030,15 @@ def _extract_atomic_clauses_spacy(
         if inherited_ops and not aux_parts:
             aux_parts = inherited_ops.split()
         predicate = " ".join(aux_parts + [h.text]).strip()
+        owned_tok_set = set(toks)
         obj_parts = [
-            " ".join(t.text for t in c.subtree if t not in head_set)
+            " ".join(t.text for t in c.subtree if t in owned_tok_set)
             for c in h.children
             if c.dep_ in ("dobj", "attr", "oprd", "xcomp", "ccomp", "acomp")
         ]
         if not obj_parts:
             obj_parts = [
-                " ".join(t.text for t in c.subtree if t not in head_set)
+                " ".join(t.text for t in c.subtree if t in owned_tok_set)
                 for c in h.children
                 if c.dep_ == "prep"
             ][:2]
@@ -1004,6 +1084,9 @@ def _extract_atomic_clauses_spacy(
                 m_tag = f"{rt_m}:{mark_str.replace(' ', '_')}"
                 if m_tag not in scope_ops:
                     scope_ops.append(m_tag)
+        for ex_op in extra_scope_ops:
+            if ex_op not in scope_ops:
+                scope_ops.append(ex_op)
         records.append(
             {
                 "head": h,

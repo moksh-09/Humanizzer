@@ -1,0 +1,94 @@
+{
+  "schema_version": "v6_eval_dataset_v1",
+  "created_utc": "2026-12-18T10:42:55.866943+00:00",
+  "claude_availability_note": "No authentic Claude-authored DOCX or ANTHROPIC_API_KEY was present locally; Claude prose was NOT fabricated or mislabeled. Dataset covers Verified Human (NASA, Springer), ChatGPT (Dec-2026), Live Gemini (3.5 Flash-Lite), Transparent AI-Assisted (MIT), and separate FinBotics regression.",
+  "overlap_verified_zero_for_unseen_vs": [
+    "data/release_v432/human_eval/annotation_dataset.json",
+    "data/release_v432/final_eval_sample_20.json",
+    "data/v5_audit/v5_benchmark_dataset.json",
+    "data/v51_audit/v51_heldout_dataset.json"
+  ],
+  "items": [
+    {
+      "item_id": "U6-01",
+      "split": "unseen",
+      "provenance": "verified_human_historical_nasa",
+      "role": "clean_control",
+      "section_title": "KEYS TO SOFTWARE DEVELOPMENT SUCCESS",
+      "original_text": "Match the process to the environment. In planning a project or defining a standard methodology, use your understanding of the people, environment, and problem domain to select and tailor the software process. There must be a match. Be sure that the elements of the process have a rationale and can be enforced. If you don't intend to or cannot enforce a standard or a procedure, do not include it in the plan. Make data collection, analysis, and reporting integral parts of the development methodology.",
+      "sha256": "610b5805c20d40e0"
+    },
+    {
+      "item_id": "U6-02",
+      "split": "unseen",
+      "provenance": "verified_human_academic_springer",
+      "role": "academic_technical",
+      "section_title": "Abstract",
+      "original_text": "In order to develop predictive control algorithms for efficient energy management and monitoring for residential grid connected photovoltaic systems, accurate and reliable photovoltaic (PV) power forecasts are required. A PV yield prediction system is presented based on an irradiance forecast model and a PV model. The PV power forecast is obtained from the irradiance forecast using the PV model. The proposed irradiance forecast model is based on multiple feed-forward neural networks. The global horizontal irradiance forecast has a mean absolute percentage error of 3.4% on a sunny day and 23% on a cloudy day for Stuttgart. PV power forecasts based on the neural network irradiance forecast have performed much better than the PV power persistence forecast model.",
+      "sha256": "d089d2010f0ff0ba"
+    },
+    {
+      "item_id": "U6-03",
+      "split": "unseen",
+      "provenance": "ai_generated_chatgpt_2026_12_17",
+      "role": "chatgpt_technical_prose",
+      "section_title": "Abstract",
+      "original_text": "The proposed system monitors the water level in a residential storage tank and identifies unusual patterns of water consumption. An ultrasonic distance sensor, a flow meter and a microcontroller are combined with a local display and an optional notification service. The architecture is designed to operate even when the internet connection is unavailable. Its primary objective is to provide an understandable indication of remaining water and a timely warning when consumption continues beyond a configurable period. This report describes the functional requirements, hardware selection, software logic, test strategy and limitations of the proposed implementation. The design does not automatically shut off the main water supply, because an incorrect alarm could interrupt essential household activities.",
+      "sha256": "3536999ba38ac992"
+    },
+    {
+      "item_id": "U6-04",
+      "split": "unseen",
+      "provenance": "ai_generated_chatgpt_2026_12_17",
+      "role": "chatgpt_technical_prose",
+      "section_title": "2. Functional requirements",
+      "original_text": "The controller shall obtain a level measurement every 10 seconds and update the local display at least once per minute. Flow measurements shall be accumulated over 60-second intervals. If a valid estimate of stored water falls below 20% of the configured capacity, the system shall activate a low-level warning. A warning shall not be cleared until the level rises above 25%, thereby avoiding repeated switching near the threshold. The system must retain its local monitoring functions when network connectivity is lost.",
+      "sha256": "3d07b36a67ad132f"
+    },
+    {
+      "item_id": "U6-05",
+      "split": "unseen",
+      "provenance": "transparent_ai_assisted_mit",
+      "role": "mixed_ai_assisted",
+      "section_title": "1 Introduction",
+      "original_text": "MassRTTC includes automatic vehicle location and passenger counting systems. This is used by a central server to control and, if necessary, reroute buses. The server instructs operators to obey minimum and maximum dwell times to prevent bunching, informs them to new routing, and deploys reserve vehicles to meet unexpected demands. While automation will improve the efficiency of management, for certain decisions, the system defers authority to humans, who better understand the complexity of cities.",
+      "sha256": "fd7cc31cc1bf9a5e"
+    },
+    {
+      "item_id": "U6-06",
+      "split": "unseen",
+      "provenance": "ai_generated_gemini_35_flash_lite_live",
+      "role": "gemini_technical_prose",
+      "section_title": "3. Consensus & Replication",
+      "original_text": "In a five-node Raft cluster, consensus is maintained by replicating state machine logs through synchronized AppendEntries RPCs orchestrated by a designated leader. When the leader fails to emit heartbeats within a randomized 300 millisecond election timeout, follower nodes transition to candidates and increment their term counters. These candidates broadcast RequestVote RPCs, securing majorities from at least three nodes to assume leadership and re-establish write operations. To preserve safety during network partitions, the consensus protocol strictly prohibits minority partitions from electing isolated leaders or committing unverified entries, thereby preventing split-brain anomalies.",
+      "sha256": "20935c0902237135"
+    },
+    {
+      "item_id": "FB-p0081",
+      "split": "finbotics_regression",
+      "provenance": "finbotics_regression_fixture",
+      "role": "mismatched_connective_although_also",
+      "section_title": "2. Literature Review",
+      "original_text": "On an invoice, raw text alone cannot show whether a number such as 450 is a quantity, rate, tax amount, or total because that depends on its column. To overcome these limitations, extraction pipelines combine OCR with layout rules and validation checks before routing documents to a final manual review. Although an OCR tool locates text regions and recognizes their characters, it also assigns a confidence score to each word.",
+      "sha256": "536ad8d2d1af26eb"
+    },
+    {
+      "item_id": "FB-p0106",
+      "split": "finbotics_regression",
+      "provenance": "finbotics_regression_fixture",
+      "role": "overloaded_clause_and_followed_by_seq",
+      "section_title": "6. Results",
+      "original_text": "Our prototype shows that different invoice formats route through a shared workflow. PDF.js extracts native text and coordinates directly from digital PDFs without invoking OCR. When scanned bills or phone photos arrive, the image route executes quality checks followed by OpenCV cleanup and PaddleOCR processing so their text boxes and confidence scores feed candidate invoice fields onto the same review screen.",
+      "sha256": "f82995f541d8a35d"
+    },
+    {
+      "item_id": "FB-p0121",
+      "split": "finbotics_regression",
+      "provenance": "finbotics_regression_fixture",
+      "role": "spurious_so_and_coord_future_plan",
+      "section_title": "8. Conclusion & Future Scope",
+      "original_text": "Broader testing will require a larger collection of real invoices gathered with consent, while table parsing for difficult multi-line bills needs further work. On the recognition side, regional-language and handwriting support are not in place yet. We also plan to tune confidence thresholds and let users configure validation rules, so we intend to add proper login security. Direct XML import testing inside TallyPrime remains to be done as well.",
+      "sha256": "f0bc2f9ac60d4579"
+    }
+  ]
+}

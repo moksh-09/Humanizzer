@@ -52,12 +52,12 @@ def humanise(
         None, "-o", "--output", help="Output .docx path (default: <name>_humanised.docx; original untouched)."
     ),
     engine: EngineVersion = typer.Option(
-        "v3", "--engine", help="Editing engine: v3 (stable default) or v4 (Hierarchical Semantic Editing Engine)."
+        "v3", "--engine", help="Editing engine: v3 (stable default), v4 (V5.1 semantic engine), or v6 (Comprehensive Linguistic & Structural Engine)."
     ),
     edit_mode: EditMode = typer.Option(
         "conservative",
         "--edit-mode",
-        help="V4 editing depth: conservative (default, defect-driven triage) or comprehensive (evaluate all eligible prose).",
+        help="Editing depth: conservative (defect-driven triage), comprehensive (evaluate eligible prose), or structural (V6 full multi-level reconstruction).",
     ),
     entity_mode: EntityProtectionMode = typer.Option(
         "category_aware",
@@ -86,13 +86,16 @@ def humanise(
         help="Model ID override (defaults: gemini-3.5-flash-lite, openai/gpt-oss-120b for groq, grok-4.7 for xai, gemma3:12b for ollama).",
     ),
     candidates: int = typer.Option(
-        2, "--candidates", min=1, max=6, help="Initial candidates per paragraph (default: 2)."
+        2, "--candidates", min=1, max=6, help="Initial candidates / V6 approaches per paragraph (default: 2; up to 5 approaches in V6)."
     ),
     max_rounds: int = typer.Option(
-        2, "--max-rounds", min=0, max=5, help="Max targeted repair rounds per paragraph (default: 2)."
+        2, "--max-rounds", min=0, max=5, help="Max targeted repair/revision rounds per paragraph (default: 2)."
+    ),
+    critique_rounds: int = typer.Option(
+        1, "--critique-rounds", min=0, max=3, help="V6 cross-model critique rounds (Gemini <-> Groq; default: 1)."
     ),
     max_calls: int = typer.Option(
-        80, "--max-calls", min=1, help="Per-document API call budget (default: 80)."
+        80, "--max-calls", min=1, help="Per-document API call budget (default: 80; increase for V6 high-quality passes)."
     ),
     style_profile: Optional[Path] = typer.Option(
         None, "--style-profile", help="Path to author style_profile.json created via `cli.py profile`."
@@ -153,6 +156,7 @@ def humanise(
         "entity_protection_mode": entity_mode,
         "num_candidates": candidates,
         "max_rounds": max_rounds,
+        "v6_critique_rounds": critique_rounds,
         "max_document_api_calls": max_calls,
         "glossary": glossary_terms,
         "rpm_limit": rpm_limit,
@@ -237,7 +241,7 @@ def humanise(
     table = Table(title=f"Validation & Quality Summary ({config.engine.upper()})")
     table.add_column("Block", style="cyan")
     table.add_column("Section")
-    if config.engine == "v4":
+    if config.engine in ("v4", "v6"):
         table.add_column("Triage", justify="center")
     table.add_column("Gate", justify="center")
     table.add_column("Style Q", justify="right")
@@ -258,7 +262,7 @@ def humanise(
         )
         sec_short = (blk.section_title[:20] + "...") if len(blk.section_title) > 23 else (blk.section_title or "-")
         row = [blk.block_id, sec_short]
-        if config.engine == "v4":
+        if config.engine in ("v4", "v6"):
             row.append(str(blk.edit_plan.get("level", "-")).upper())
         row.extend(
             [
@@ -272,7 +276,7 @@ def humanise(
         table.add_row(*row)
 
     console.print(table)
-    if config.engine == "v4":
+    if config.engine in ("v4", "v6"):
         st = compute_summary_stats(result.model.target_blocks)
         console.print(
             f"[cyan]Breakdown:[/cyan] Proposed={st['proposed_replacements']} (Approved={st['human_approved']}) | "
@@ -315,6 +319,8 @@ def humanise(
     console.print(f"[bold green]Saved Revision Manifest:[/bold green] {result.manifest_json}")
     if result.report_html:
         console.print(f"[bold green]Saved Interactive Approval Report:[/bold green] {result.report_html}")
+    for rep_label, rep_p in (result.v6_companion_reports or {}).items():
+        console.print(f"[bold green]Saved V6 {rep_label}:[/bold green] {rep_p}")
 
     if result.output_docx:
         console.print(f"[bold green]Saved Output DOCX:[/bold green] {result.output_docx}")
