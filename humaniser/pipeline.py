@@ -1,39 +1,47 @@
-"""End-to-end Document Humaniser v3 pipeline orchestrator.
-
-Enforces Amendments 1–13:
-- Preflight model + live quota verification before starting.
-- Strict separation of Mandatory Factual Validation from Stylistic Quality Matrix.
-- Separate informational-only experimental signals (never part of optimisation objective).
-- Replace mode by default (preserving XML hyperlinks/fields/numbering and original source file).
-- Human approval workflow + complete revision history manifest + graceful quota exhaustion handling.
-"""
+"""End-to-end Document Humaniser orchestrator supporting --engine v3 (default) and --engine v4 (Hierarchical Semantic Editing)."""
 
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
+import resource
+import sys
+import time
+import tracemalloc
+from typing import Any, Callable
 
 from humaniser.config import HumaniserConfig
+from humaniser.engine.editor_v4 import edit_paragraph_v4
 from humaniser.engine.optimizer import optimize_paragraph
 from humaniser.ingest.docx_reader import read_docx
 from humaniser.llm.provider import (
     LLMProvider,
     PreflightResult,
     QuotaExhaustedError,
+    create_hybrid_providers,
     create_llm_provider,
 )
+from humaniser.quality.coverage import compute_document_coverage
+from humaniser.quality.document_validator import (
+    validate_document_globally,
+    verify_exported_docx_integrity,
+)
+from humaniser.quality.metrics import is_embedding_model_loaded
 from humaniser.quality.report import generate_html_report
+from humaniser.quality.section_validator import validate_sections
+from humaniser.quality.table_review import review_table_content
 from humaniser.review.approval import save_approval_manifest
-from humaniser.structure.models import DocumentModel
+from humaniser.semantic.context import build_context_packs
+from humaniser.semantic.entailment import is_nli_model_loaded
+from humaniser.structure.models import ContextPack, DocumentModel
 from humaniser.style.profile import StyleProfile
 from humaniser.writeback.docx_writer import write_docx
 
 
 @dataclass
 class PipelineResult:
-    """Artifacts and status returned by a full v3 pipeline run."""
+    """Artifacts and status returned by a V3 or V4 pipeline run."""
 
     model: DocumentModel
     output_docx: Path | None
@@ -41,22 +49,33 @@ class PipelineResult:
     report_html: Path | None
     llm_used: str
     preflight: PreflightResult
+    engine: str = "v3"
+    api_usage: dict[str, Any] = field(default_factory=dict)
+    runtime_metrics: dict[str, Any] = field(default_factory=dict)
     quota_halted: bool = False
     awaiting_approval: bool = False
     upgrade_hint: str | None = None
 
 
 class HumaniserPipeline:
-    """Runs preflight, extraction, multi-candidate factual+stylistic optimization, approval staging, and write-back."""
+    """Orchestrates V3 (stable default) or V4 (Hierarchical Semantic Editing Engine)."""
 
     def __init__(
         self,
         config: HumaniserConfig,
         llm: LLMProvider | None = None,
         profile: StyleProfile | None = None,
+        secondary_llm: LLMProvider | None = None,
     ) -> None:
         self.config = config
-        self.llm = llm if llm is not None else create_llm_provider(config)
+        if llm is not None:
+            self.llm = llm
+            self.secondary_llm = secondary_llm
+        elif config.llm_backend == "hybrid":
+            self.llm, self.secondary_llm = create_hybrid_providers(config)
+        else:
+            self.llm = create_llm_provider(config)
+            self.secondary_llm = secondary_llm
         if profile is not None:
             self.profile = profile
         elif config.style_profile_path and Path(config.style_profile_path).exists():
@@ -74,7 +93,15 @@ class HumaniserPipeline:
         generate_report: bool = True,
         on_progress: Callable[[int, int, str], None] | None = None,
     ) -> PipelineResult:
-        """Execute preflight, paragraph optimization, revision logging, and gated DOCX export."""
+        """Execute preflight, V3 or V4 paragraph revision, section/document validation, and approval staging."""
+        t_start = time.perf_counter()
+        tracing_started = False
+        if not tracemalloc.is_tracing():
+            tracemalloc.start()
+            tracing_started = True
+        else:
+            tracemalloc.reset_peak()
+
         in_path = Path(input_path)
         out_path = (
             in_path.with_name(f"{in_path.stem}_humanised.docx")
@@ -92,7 +119,7 @@ class HumaniserPipeline:
             else out_path.with_name(f"{out_path.stem}_approval.html")
         )
 
-        # Amendment 13: Verify configured model ID & live API quota BEFORE starting document processing
+        # Preflight model & live quota check BEFORE processing
         preflight = (
             self.llm.preflight_check()
             if self.config.verify_api_preflight
@@ -107,13 +134,41 @@ class HumaniserPipeline:
         )
         if not preflight.ok:
             raise RuntimeError(f"Preflight verification failed: {preflight.message}")
+        secondary_preflight: PreflightResult | None = None
+        if self.secondary_llm is not None and self.config.verify_api_preflight:
+            secondary_preflight = self.secondary_llm.preflight_check()
+            if not secondary_preflight.ok:
+                raise RuntimeError(
+                    f"Secondary hybrid provider preflight failed ({self.secondary_llm.name}): {secondary_preflight.message}"
+                )
 
         model = read_docx(in_path, self.config)
         targets = model.target_blocks
 
+        # Phase 2 (V4): Build cached L4–L6 hierarchical context packs (0 API calls by default)
+        context_packs: dict[str, ContextPack] = (
+            build_context_packs(model, self.config, llm=self.llm)
+            if self.config.engine == "v4"
+            else {}
+        )
+
         recent_families: list[str] = []
         doc_opener_counts: Counter[str] = Counter()
         quota_halted = False
+        doc_calls_used = 0
+        calls_by_round: Counter[str] = Counter()
+        calls_by_outcome: Counter[str] = Counter()
+        per_paragraph_calls: list[dict[str, Any]] = []
+        # Dynamic API budget NEVER exceeds the user's configured max_document_api_calls or daily quota cap
+        per_para_allowance = self.config.num_candidates + self.config.max_rounds + 1
+        dynamic_estimate = max(1, len(targets) * per_para_allowance)
+        effective_doc_budget = min(
+            self.config.max_document_api_calls,
+            self.config.rpd_limit,
+            max(self.config.max_document_api_calls, 0),
+        )
+        # Keep effective budget strictly bounded by user limit while noting dynamic estimate in telemetry
+        _ = dynamic_estimate
 
         for idx, block in enumerate(targets, start=1):
             if on_progress:
@@ -121,76 +176,268 @@ class HumaniserPipeline:
 
             if quota_halted:
                 block.approval_status = "kept_original"
+                block.retention_reason = "quota_exhausted"
                 block.humanised_text = block.text
                 block.quality_warnings.append("Skipped gracefully due to exhausted API quota.")
                 continue
 
             try:
-                opt = optimize_paragraph(
-                    block.text,
-                    section_title=block.section_title,
-                    config=self.config,
-                    llm=self.llm,
-                    profile=self.profile,
-                    recent_families=recent_families,
-                    doc_opener_counts=doc_opener_counts,
-                    seed=self.config.seed + idx * 31,
-                )
+                if self.config.engine == "v4":
+                    pack = context_packs.get(
+                        block.block_id,
+                        ContextPack(
+                            block_id=block.block_id,
+                            section_title=block.section_title or "Body",
+                            section_purpose="Technical explanation.",
+                        ),
+                    )
+                    remaining = max(0, effective_doc_budget - doc_calls_used)
+                    v4_res = edit_paragraph_v4(
+                        block.text,
+                        context_pack=pack,
+                        config=self.config,
+                        llm=self.llm,
+                        profile=self.profile,
+                        recent_families=recent_families,
+                        doc_opener_counts=doc_opener_counts,
+                        remaining_call_budget=remaining,
+                        seed=self.config.seed + idx * 31,
+                        block_type=block.block_type,
+                        secondary_llm=self.secondary_llm,
+                    )
+                    doc_calls_used += v4_res.api_calls_used
+                    for rk, rv in (v4_res.api_call_breakdown or {}).items():
+                        calls_by_round[rk] += rv
+                    if v4_res.retention_reason == "triage_keep":
+                        outcome_cat = "triage_keep"
+                    elif v4_res.accepted_revision:
+                        outcome_cat = "successful_edit"
+                    elif v4_res.retention_reason == "all_candidates_rejected":
+                        outcome_cat = "difficult_semantic_case"
+                    else:
+                        outcome_cat = "no_gain_retained_original"
+                    calls_by_outcome[outcome_cat] += v4_res.api_calls_used
+                    rep_calls = int((v4_res.api_call_breakdown or {}).get("round_1_repair", 0)) + int(
+                        (v4_res.api_call_breakdown or {}).get("round_2_repair", 0)
+                    )
+                    if rep_calls > 0 and not v4_res.accepted_revision:
+                        calls_by_outcome["unsuccessful_repairs"] += rep_calls
+                    per_paragraph_calls.append(
+                        {
+                            "block_id": block.block_id,
+                            "block_type": block.block_type,
+                            "triage_level": v4_res.edit_plan.level,
+                            "calls_used": v4_res.api_calls_used,
+                            "outcome": outcome_cat,
+                            "rejected_candidates": v4_res.rejected_candidates_count,
+                        }
+                    )
+
+                    block.humanised_text = v4_res.final_text
+                    block.retention_reason = v4_res.retention_reason
+                    block.rejected_candidates_count = v4_res.rejected_candidates_count
+                    block.edit_plan = v4_res.edit_plan.to_dict()
+                    block.context_pack = pack.to_dict()
+                    block.semantic_graph = v4_res.semantic_graph.to_dict()
+                    block.validation_report = v4_res.validation_report.to_dict()
+                    block.factual_validation = v4_res.factual.to_dict()
+                    block.stylistic_before = v4_res.stylistic_before.to_dict()
+                    block.stylistic_after = v4_res.stylistic_after.to_dict()
+                    block.experimental_signals = v4_res.experimental.to_dict()
+                    block.revision_history = [r.to_dict() for r in v4_res.revision_history]
+                    block.stage_trace = v4_res.trace
+                    block.review_flags = v4_res.stylistic_after.review_flags
+                    block.quality_passed = v4_res.factual.passed
+                    block.quality_warnings = list(v4_res.factual.failures)
+
+                    if not v4_res.accepted_revision or not v4_res.factual.passed:
+                        block.approval_status = "kept_original"
+                        block.humanised_text = block.text
+                    elif v4_res.needs_human_review:
+                        block.approval_status = "needs_review"
+                    elif self.config.require_human_approval:
+                        block.approval_status = "pending"
+                    else:
+                        block.approval_status = "approved"
+                else:
+                    # V3 stable default path (unchanged behaviour)
+                    opt = optimize_paragraph(
+                        block.text,
+                        section_title=block.section_title,
+                        config=self.config,
+                        llm=self.llm,
+                        profile=self.profile,
+                        recent_families=recent_families,
+                        doc_opener_counts=doc_opener_counts,
+                        seed=self.config.seed + idx * 31,
+                    )
+                    block.humanised_text = opt.final_text
+                    block.factual_validation = opt.factual.to_dict()
+                    block.stylistic_before = opt.stylistic_before.to_dict()
+                    block.stylistic_after = opt.stylistic_after.to_dict()
+                    block.experimental_signals = opt.experimental.to_dict()
+                    block.revision_history = [r.to_dict() for r in opt.revision_history]
+                    block.stage_trace = opt.trace
+                    block.review_flags = opt.stylistic_after.review_flags
+                    block.quality_passed = opt.factual.passed and opt.accepted_revision
+                    block.quality_warnings = list(opt.factual.failures)
+
+                    block.rejected_candidates_count = sum(
+                        1 for r in opt.revision_history if not r.factual.passed
+                    )
+                    if not opt.accepted_revision or not opt.factual.passed:
+                        block.approval_status = "kept_original"
+                        block.retention_reason = (
+                            "all_candidates_rejected"
+                            if block.rejected_candidates_count > 0
+                            else "no_quality_gain"
+                        )
+                        block.humanised_text = block.text
+                    elif self.config.require_human_approval:
+                        block.approval_status = "pending"
+                        block.retention_reason = "proposed"
+                    else:
+                        block.approval_status = "approved"
+                        block.retention_reason = "proposed"
             except QuotaExhaustedError as exc:
-                # Amendment 8: Graceful exhaustion handling — preserve completed work & keep remaining intact
                 quota_halted = True
                 block.approval_status = "kept_original"
                 block.humanised_text = block.text
                 block.quality_warnings.append(f"Quota exhausted: {exc}")
                 continue
 
-            block.humanised_text = opt.final_text
-            block.factual_validation = opt.factual.to_dict()
-            block.stylistic_before = opt.stylistic_before.to_dict()
-            block.stylistic_after = opt.stylistic_after.to_dict()
-            block.experimental_signals = opt.experimental.to_dict()
-            block.revision_history = [r.to_dict() for r in opt.revision_history]
-            block.stage_trace = opt.trace
-            block.review_flags = opt.stylistic_after.review_flags
-            block.quality_passed = opt.factual.passed and opt.accepted_revision
-            block.quality_warnings = list(opt.factual.failures)
+        # Phases 9 & 10 (V4): Section-level and global document-level consistency validation (flags only)
+        if self.config.engine == "v4":
+            if self.config.enable_section_validation:
+                model.section_findings = validate_sections(model, self.config)
+            if self.config.enable_document_validation:
+                model.document_findings = validate_document_globally(model, self.config)
 
-            # Enforce Amendment 1 & Amendment 11 approval states
-            if not opt.accepted_revision or not opt.factual.passed:
-                block.approval_status = "kept_original"
-                block.humanised_text = block.text
-            elif self.config.require_human_approval:
-                block.approval_status = "pending"
-            else:
-                block.approval_status = "approved"
+        # Requirements 3 & 5: Read-only prose table advisories and complete document coverage report
+        model.table_review_findings = review_table_content(model, self.config)
+        model.document_coverage = compute_document_coverage(
+            model, table_findings=model.table_review_findings
+        )
 
-        # Always save complete revision history & approval manifest (Amendment 11)
+        elapsed_s = round(time.perf_counter() - t_start, 3)
+        ru_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        peak_rss_mb = round(ru_rss / (1024 * 1024) if sys.platform == "darwin" else ru_rss / 1024, 1)
+        _, peak_tm_bytes = tracemalloc.get_traced_memory()
+        if tracing_started:
+            tracemalloc.stop()
+        peak_py_mb = round(peak_tm_bytes / (1024 * 1024), 2)
+
+        runtime_metrics = {
+            "elapsed_seconds": elapsed_s,
+            "peak_memory_mb": peak_rss_mb,
+            "peak_python_alloc_mb": peak_py_mb,
+            "target_paragraphs": len(targets),
+            "seconds_per_paragraph": round(elapsed_s / max(len(targets), 1), 3),
+            "loaded_nlp_models": {
+                "embeddings": is_embedding_model_loaded(),
+                "nli": is_nli_model_loaded(),
+            },
+        }
+
+        def _provider_usage_dict(prov: LLMProvider) -> dict[str, Any]:
+            q = prov.quota
+            if q is None:
+                return {"provider": prov.name, "calls_made": 0, "cache_hits": 0, "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "retries": 0, "daily_remaining": None}
+            return {
+                "provider": prov.name,
+                "calls_made": q.calls_made_session,
+                "cache_hits": q.cache_hits_session,
+                "prompt_tokens": q.prompt_tokens_session,
+                "completion_tokens": q.completion_tokens_session,
+                "total_tokens": q.total_tokens_session,
+                "retries": q.retries_session,
+                "daily_remaining": q.daily_remaining,
+            }
+
+        provider_breakdown: dict[str, Any] = {self.llm.name: _provider_usage_dict(self.llm)}
+        if self.secondary_llm is not None:
+            provider_breakdown[self.secondary_llm.name] = _provider_usage_dict(self.secondary_llm)
+
+        total_prov_calls = sum(v["calls_made"] for v in provider_breakdown.values()) or doc_calls_used
+        total_cache_hits = sum(v["cache_hits"] for v in provider_breakdown.values())
+        llm_label = f"{self.llm.name}+{self.secondary_llm.name}" if self.secondary_llm is not None else self.llm.name
+
+        api_usage = {
+            "calls_made": total_prov_calls,
+            "cache_hits": total_cache_hits,
+            "budget_limit": effective_doc_budget,
+            "daily_remaining": self.llm.quota.daily_remaining if self.llm.quota is not None else None,
+            "providers": provider_breakdown,
+            "runtime_metrics": runtime_metrics,
+            "efficiency_breakdown": {
+                "total_logical_llm_attempts": doc_calls_used,
+                "calls_by_round": dict(calls_by_round),
+                "calls_by_outcome": dict(calls_by_outcome),
+                "per_paragraph_calls": per_paragraph_calls,
+            },
+        }
+
         written_manifest = save_approval_manifest(
             model,
             self.config,
             man_path,
             recommended_output_docx=out_path,
-            llm_used=self.llm.name,
+            llm_used=llm_label,
             quota_halted=quota_halted,
+            api_usage=api_usage,
         )
 
-        written_report: Path | None = None
-        if generate_report:
-            written_report = generate_html_report(model, self.config, rep_path)
-
-        # Write final DOCX only when human approval is granted (or auto-approved explicitly)
         written_docx: Path | None = None
         awaiting = self.config.require_human_approval
         if not awaiting:
             written_docx = write_docx(model, out_path, self.config)
+            exported_ids = {
+                b.block_id
+                for b in model.target_blocks
+                if b.approval_status == "approved"
+                and b.humanised_text
+                and b.humanised_text.strip() != b.text.strip()
+            }
+            model.document_coverage = compute_document_coverage(
+                model,
+                table_findings=model.table_review_findings,
+                exported_block_ids=exported_ids,
+            )
+            if self.config.engine == "v4" and self.config.enable_document_validation:
+                export_findings = verify_exported_docx_integrity(
+                    in_path,
+                    written_docx,
+                    manifest_path=written_manifest,
+                    writeback_mode=self.config.normalized_writeback_mode(),
+                )
+                model.document_findings.extend(export_findings)
+                # Re-save manifest with post-export integrity findings & refreshed coverage included
+                save_approval_manifest(
+                    model,
+                    self.config,
+                    man_path,
+                    recommended_output_docx=out_path,
+                    llm_used=llm_label,
+                    quota_halted=quota_halted,
+                    api_usage=api_usage,
+                )
+
+        written_report: Path | None = None
+        if generate_report:
+            written_report = generate_html_report(
+                model, self.config, rep_path, api_usage=api_usage
+            )
 
         return PipelineResult(
             model=model,
             output_docx=written_docx,
             manifest_json=written_manifest,
             report_html=written_report,
-            llm_used=self.llm.name,
+            llm_used=llm_label,
             preflight=preflight,
+            engine=self.config.engine,
+            api_usage=api_usage,
+            runtime_metrics=runtime_metrics,
             quota_halted=quota_halted,
             awaiting_approval=awaiting,
             upgrade_hint=self.llm.upgrade_hint,

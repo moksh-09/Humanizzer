@@ -107,6 +107,9 @@ def fix_indefinite_articles(text: str) -> str:
         lower_next = next_word.lower()
         if next_word.startswith("[[P"):
             return match.group(0)
+        # Preserve author/LLM article choice before acronyms/alphanumeric model codes (e.g. 'an STM32H7', 'a URL', 'an HTTP')
+        if len(next_word) >= 2 and (next_word[:2].isupper() or any(ch.isdigit() for ch in next_word)):
+            return match.group(0)
 
         needs_an = lower_next[0] in "aeiou"
         if lower_next.startswith(vowel_sound_exceptions_an):

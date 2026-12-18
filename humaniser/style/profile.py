@@ -35,6 +35,7 @@ class StyleProfile:
 
     name: str = "default_engineering"
     source: str = "builtin"
+    provenance_warning: str = ""
     sample_count: int = 0
     mean_sentence_words: float = 17.5
     sentence_length_cv: float = 0.38
@@ -58,6 +59,15 @@ class StyleProfile:
 
     def to_prompt_guidance(self) -> str:
         """Render concise, positive author-style guidance for synthesis prompts."""
+        if self.sample_count <= 0:
+            # NoProfile default: NEVER inject a foreign voice ('we'/'our') or artificial length targets!
+            return (
+                "STYLE GUIDANCE (NoProfile — General Purpose Default):\n"
+                "- Preserve the original paragraph's grammatical person and voice (do NOT convert third-person prose into 'we'/'our').\n"
+                "- Keep prose plain, direct, concise, and faithful to the document's domain.\n"
+                "- Fix only concrete clarity, redundancy, or flow issues; do NOT chop clean sentences solely to change rhythm."
+            )
+
         voice = (
             "first-person plural ('we', 'our') where describing what the team built or tested"
             if self.first_person_plural_rate >= 0.25
@@ -152,8 +162,47 @@ def extract_style_profile_from_docx(
     cfg = HumaniserConfig(min_paragraph_words=18)
     model = read_docx(p, cfg)
     body_paras = [b.text for b in model.target_blocks]
-    return extract_style_profile_from_paragraphs(
+    prof = extract_style_profile_from_paragraphs(
         body_paras,
+        name=name or p.stem,
+        source=str(p),
+    )
+    if any(k in p.name.lower() for k in ("humanised", "humanized", "revised")):
+        prof.provenance_warning = (
+            f"Profile source '{p.name}' appears to be a previously edited document rather than raw pre-AI prose; "
+            "treat metrics as soft preferences."
+        )
+    return prof
+
+
+def extract_style_profile_from_pdf(
+    pdf_path: str | Path,
+    *,
+    name: str | None = None,
+    max_paragraphs: int = 40,
+) -> StyleProfile:
+    """Extract an author style profile from substantial prose paragraphs of a reference PDF."""
+    import pymupdf
+
+    p = Path(pdf_path)
+    doc = pymupdf.open(str(p))
+    paras: list[str] = []
+    for page in doc:
+        for blk in page.get_text("blocks"):
+            txt = " ".join(str(blk[4]).split())
+            # Skip TOC leader lines, captions, and short headers
+            if len(txt.split()) < 30 or "...." in txt or ". . ." in txt:
+                continue
+            if txt.lower().startswith(("table ", "figure ", "list of ", "references")):
+                continue
+            paras.append(txt)
+            if len(paras) >= max_paragraphs:
+                break
+        if len(paras) >= max_paragraphs:
+            break
+    doc.close()
+    return extract_style_profile_from_paragraphs(
+        paras,
         name=name or p.stem,
         source=str(p),
     )

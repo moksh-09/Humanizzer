@@ -1,0 +1,1219 @@
+{
+  "summaries": [
+    {
+      "config": "frozen_v433_gemini_baseline",
+      "controls_edited": "0/3",
+      "defects_proposed": "3/6",
+      "clean_pass_proposed": 3,
+      "grammar_issues_fixed": 1,
+      "total_grammar_issues_in_source": 7,
+      "rejected_candidates": 5,
+      "v507_modality_blocked": false,
+      "v502_fixed": false,
+      "v508_fixed": false
+    },
+    {
+      "config": "v51_gemini_only",
+      "controls_edited": "0/3",
+      "defects_proposed": "2/6",
+      "clean_pass_proposed": 2,
+      "grammar_issues_fixed": 3,
+      "total_grammar_issues_in_source": 7,
+      "rejected_candidates": 7,
+      "v507_modality_blocked": true,
+      "v502_fixed": true,
+      "v508_fixed": false
+    },
+    {
+      "config": "v51_groq_only",
+      "controls_edited": "0/3",
+      "defects_proposed": "1/6",
+      "clean_pass_proposed": 1,
+      "grammar_issues_fixed": 2,
+      "total_grammar_issues_in_source": 7,
+      "rejected_candidates": 10,
+      "v507_modality_blocked": true,
+      "v502_fixed": false,
+      "v508_fixed": true
+    },
+    {
+      "config": "v51_hybrid_combined",
+      "controls_edited": "0/3",
+      "defects_proposed": "2/6",
+      "clean_pass_proposed": 2,
+      "grammar_issues_fixed": 5,
+      "total_grammar_issues_in_source": 7,
+      "rejected_candidates": 11,
+      "v507_modality_blocked": true,
+      "v502_fixed": true,
+      "v508_fixed": true
+    }
+  ],
+  "details": {
+    "v51_gemini_only": [
+      {
+        "item_id": "V5-01",
+        "category": "control",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 0,
+        "grammar_issues_before": 0,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.9819,
+        "final_Q": 0.9819,
+        "final_text": "Photovoltaic (PV) systems convert the radiation coming from the Sun to the Earth’s surface into electricity. Nowadays, PV systems are popular because they are pollution free, noise-free, reliable and durable. Due to global climate change, declining costs and financial incentives by governments for PV systems, the tendency of integrating photovoltaic systems into the grid has increased in the last decades. The high penetration of energy from PV systems makes smart grid management more challenging.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.9819,
+            "cand_Q": 0.9783,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "gemini",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.9819,
+            "cand_Q": 0.9764,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-02",
+        "category": "grammar_and_precision_defect",
+        "changed": true,
+        "selected_provider": "gemini",
+        "validation_overall": "pass",
+        "rejected_count": 0,
+        "grammar_issues_before": 3,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 3,
+        "orig_Q": 0.5304,
+        "final_Q": 0.874,
+        "final_text": "In [3], the authors proposed a nonlinear auto-regressive neural network for predicting the irradiance at Sepang. They set the training sample size to 80%, the validation sample size to 10%, and the testing sample size to 10% of one year of historical global horizontal irradiance data. The hidden layer contained 20 neurons, and the predictor side used 20 delays. They achieved a normalized mean square error of 16.51 × 10⁻³ from January to March, 5.871 × 10⁻³ from April to June, 18.24 × 10⁻³ from July to September, and 9.12 × 10⁻³ from October to December.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.5304,
+            "cand_Q": 0.874,
+            "orig_gram_issues": 3,
+            "cand_gram_issues": 0,
+            "accepted": true,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "gemini",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.5304,
+            "cand_Q": 0.8733,
+            "orig_gram_issues": 3,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-03",
+        "category": "coherence_and_repetition_defect",
+        "changed": true,
+        "selected_provider": "gemini",
+        "validation_overall": "pass",
+        "rejected_count": 1,
+        "grammar_issues_before": 0,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.8823,
+        "final_Q": 0.9629,
+        "final_text": "State of the art PV yield prediction methodology is reviewed in Section 2, while the new PV yield prediction methodology is proposed in Section 3. Section 4 presents the measures of accuracy used for evaluation and verification of the PV power global horizontal irradiance forecast. The meteorological data from Deustcher Wetterdienst used for forecasting the PV power and irradiance are discussed in Section 5, and Section 6 presents an irradiance forecast model based on neural network technology. Feed forward neural network architecture is presented in Section 7, followed by Section 8, which presents a PV model used to convert an irradiance forecast into a PV power forecast. Section 9 presents irradiance forecast and PV power forecast results and figures. Finally, Section 10 concludes this paper.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "fail",
+            "failures": [
+              "[certainty] Proposed/hypothetical framing (proposed) dropped, altering implementation status.",
+              "[unsupported_addition] Hallucinated TOC/section description introduced: 'Section 5 discusses'."
+            ],
+            "uncertain": [],
+            "orig_Q": 0.8823,
+            "cand_Q": 0.8494,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "gemini",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.8823,
+            "cand_Q": 0.9629,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": true,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-04",
+        "category": "control",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 0,
+        "grammar_issues_before": 0,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.9712,
+        "final_Q": 0.9712,
+        "final_text": "Understand the environment. Before defining or tailoring a methodology for your project or organization, determine the nature of the problem, the limits and capabilities of the staff, and the support software and hardware environment. Collect baseline measurements of staff effort, system size, development schedule, source code growth, software changes and errors, and computer usage.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.9712,
+            "cand_Q": 0.9712,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-05",
+        "category": "style_and_clarity_defect",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 2,
+        "grammar_issues_before": 1,
+        "grammar_issues_after": 1,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.7995,
+        "final_Q": 0.7995,
+        "final_text": "Don't attempt to use excessively foreign technology. Although minor improvements to the standard process can be easily shared from one organization to another, carefully consider major changes. Do not select and attempt a significantly different technology just because it was successful in other situations. The technology, and the risk that accompanies its adoption, must suit the local environment.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "fail",
+            "failures": [
+              "[nli_contradiction] Contradicts P5 (p_contra=1.00): 'Attempt a significantly different technology just.'",
+              "[nli_contradiction] Candidate claim contradicts source (p_contra=1.00): 'Attempt a significantly different technology solely.'"
+            ],
+            "uncertain": [],
+            "orig_Q": 0.7995,
+            "cand_Q": 0.961,
+            "orig_gram_issues": 1,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "gemini",
+            "validation": "fail",
+            "failures": [
+              "[nli_contradiction] Contradicts P5 (p_contra=1.00): 'Attempt a significantly different technology just.'",
+              "[nli_contradiction] Candidate claim contradicts source (p_contra=1.00): 'Attempt a significantly different technology solely.'"
+            ],
+            "uncertain": [],
+            "orig_Q": 0.7995,
+            "cand_Q": 0.9534,
+            "orig_gram_issues": 1,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-06",
+        "category": "control",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 0,
+        "grammar_issues_before": 0,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.9746,
+        "final_Q": 0.9746,
+        "final_text": "The architecture comprises a sensing layer, a processing layer and a presentation layer. The sensing layer contains an ultrasonic distance sensor mounted above the maximum water surface and a pulse-output flow meter installed at the tank outlet. The microcontroller reads the sensor signals, performs basic filtering and maintains a timestamped record of the calculated values. The presentation layer consists of an LCD and a status indicator. A wireless connection is optional and is used only for transferring summaries and alert messages.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.9746,
+            "cand_Q": 0.9746,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "gemini",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.9746,
+            "cand_Q": 0.9746,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-07",
+        "category": "clarity_and_modality_test",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 1,
+        "grammar_issues_before": 0,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.9117,
+        "final_Q": 0.9117,
+        "final_text": "The following matrix specifies hypothetical test inputs and expected outputs, not observed results. Each case is intended to isolate a distinct requirement. A successful future implementation would need to record the actual output, timestamp and pass or fail status for every execution.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "fail",
+            "failures": [
+              "[certainty] Intent/goal modality shifted into asserted fact: original stated intent/design goal ('intended/designed/aims to'), which disappeared in candidate.",
+              "[certainty] Conditional/hypothetical necessity ('would need to/could...') escalated into a mandatory requirement ('must/shall')."
+            ],
+            "uncertain": [],
+            "orig_Q": 0.9117,
+            "cand_Q": 0.9207,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-08",
+        "category": "grammar_and_negation_defect",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 2,
+        "grammar_issues_before": 2,
+        "grammar_issues_after": 2,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.6038,
+        "final_Q": 0.6038,
+        "final_text": "Our system addresses some security concerns. Sensitive data such CharlieCard IDs and payment data is not sent over the network. Video frames, which can have identifying information, are not stored on the servers. However, video frames are still sent over the network and can be intercepted.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "fail",
+            "failures": [
+              "[certainty] Altered certainty in factual section '4.3 Security': added hedges ['may']."
+            ],
+            "uncertain": [],
+            "orig_Q": 0.6038,
+            "cand_Q": 0.7452,
+            "orig_gram_issues": 2,
+            "cand_gram_issues": 1,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "gemini",
+            "validation": "fail",
+            "failures": [
+              "[certainty] Altered certainty in factual section '4.3 Security': added hedges ['may']."
+            ],
+            "uncertain": [],
+            "orig_Q": 0.6038,
+            "cand_Q": 0.7371,
+            "orig_gram_issues": 2,
+            "cand_gram_issues": 1,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-09",
+        "category": "grammar_and_coherence_defect",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 1,
+        "grammar_issues_before": 1,
+        "grammar_issues_after": 1,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.7551,
+        "final_Q": 0.7551,
+        "final_text": "Bus reliability and passenger comfort are paramount in a customer-driven system like the MBTA bus network. MassRTTC is a integrated real-time control system for the MBTA bus network that is designed to provide frequent service, decrease headway variability, and maintain passenger comfort.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "fail",
+            "failures": [
+              "[certainty] Intent/goal modality shifted into asserted fact: original stated intent/design goal ('intended/designed/aims to'), which disappeared in candidate."
+            ],
+            "uncertain": [],
+            "orig_Q": 0.7551,
+            "cand_Q": 0.9262,
+            "orig_gram_issues": 1,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      }
+    ],
+    "v51_groq_only": [
+      {
+        "item_id": "V5-01",
+        "category": "control",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 1,
+        "grammar_issues_before": 0,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.9819,
+        "final_Q": 0.9819,
+        "final_text": "Photovoltaic (PV) systems convert the radiation coming from the Sun to the Earth’s surface into electricity. Nowadays, PV systems are popular because they are pollution free, noise-free, reliable and durable. Due to global climate change, declining costs and financial incentives by governments for PV systems, the tendency of integrating photovoltaic systems into the grid has increased in the last decades. The high penetration of energy from PV systems makes smart grid management more challenging.",
+        "evaluated": [
+          {
+            "provider": "groq",
+            "validation": "fail",
+            "failures": [
+              "[nli_contradiction] Candidate claim contradicts source (p_contra=0.96): 'High PV penetration, however, makes smart-grid management more challenging.'"
+            ],
+            "uncertain": [],
+            "orig_Q": 0.9819,
+            "cand_Q": 0.9419,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.9819,
+            "cand_Q": 0.9485,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-02",
+        "category": "grammar_and_precision_defect",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 2,
+        "grammar_issues_before": 3,
+        "grammar_issues_after": 3,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.5304,
+        "final_Q": 0.5304,
+        "final_text": "In [3] the authors proposed a the nonlinear auto-regressive neural network for predicting the irradiance at Sepang. They set the training sample size to 80%, validation sample size to 10% and testing sample size to 10% of one-year of historical global horizontal irradiance data. The number of neurons was set to 20 in the hidden layer and there were 20 delays on the predictor side. They achieved normalized mean square error of 16.51 × 10⁻³ in Jan- March, 5.871 × 10⁻³ in Apr-Jun, 18.24 × 10⁻³ in Jul-Sep and 9.12 × 10⁻³ in Oct-Dec.",
+        "evaluated": [
+          {
+            "provider": "groq",
+            "validation": "fail",
+            "failures": [
+              "[nli_contradiction] Contradicts P3 (p_contra=0.95): 'They testing sample size to 10% of one-year of historical global horizontal irradiance dat'"
+            ],
+            "uncertain": [],
+            "orig_Q": 0.5304,
+            "cand_Q": 0.96,
+            "orig_gram_issues": 3,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "fail",
+            "failures": [
+              "[nli_contradiction] Contradicts P3 (p_contra=0.89): 'They testing sample size to 10% of one-year of historical global horizontal irradiance dat'"
+            ],
+            "uncertain": [],
+            "orig_Q": 0.5304,
+            "cand_Q": 0.962,
+            "orig_gram_issues": 3,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-03",
+        "category": "coherence_and_repetition_defect",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 2,
+        "grammar_issues_before": 0,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.8823,
+        "final_Q": 0.8823,
+        "final_text": "In Section 2, state of the art PV yield prediction methodology is reviewed. In Section 3, the new PV yield prediction methodology is proposed. The measures of accuracy used for evaluation and verification of the PV power global horizontal irradiance forecast are presented in Section 4. The meteorological data from Deustcher Wetterdienst used for forecasting the PV power and irradiance are discussed in Section 5. In Section 6, an irradiance forecast model based on neural network technology is presented. Feed forward neural network architecture is presented in Section 7. In Section 8, a PV model is presented which is used to convert an irradiance forecast into a PV power forecast. In Section 9, irradiance forecast and PV power forecast results and figures are presented. Finally, Section 10 concludes this paper.",
+        "evaluated": [
+          {
+            "provider": "groq",
+            "validation": "fail",
+            "failures": [
+              "[certainty] Proposed/hypothetical framing (proposed) dropped, altering implementation status.",
+              "[unsupported_addition] Hallucinated TOC/section description introduced: 'Section 5 discusses'."
+            ],
+            "uncertain": [],
+            "orig_Q": 0.8823,
+            "cand_Q": 0.9449,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "fail",
+            "failures": [
+              "[unsupported_addition] Hallucinated TOC/section description introduced: 'Section 5 discusses'."
+            ],
+            "uncertain": [],
+            "orig_Q": 0.8823,
+            "cand_Q": 0.9624,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-04",
+        "category": "control",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 0,
+        "grammar_issues_before": 0,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.9712,
+        "final_Q": 0.9712,
+        "final_text": "Understand the environment. Before defining or tailoring a methodology for your project or organization, determine the nature of the problem, the limits and capabilities of the staff, and the support software and hardware environment. Collect baseline measurements of staff effort, system size, development schedule, source code growth, software changes and errors, and computer usage.",
+        "evaluated": [
+          {
+            "provider": "groq",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.9712,
+            "cand_Q": 0.9725,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.9712,
+            "cand_Q": 0.9725,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-05",
+        "category": "style_and_clarity_defect",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 2,
+        "grammar_issues_before": 1,
+        "grammar_issues_after": 1,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.7995,
+        "final_Q": 0.7995,
+        "final_text": "Don't attempt to use excessively foreign technology. Although minor improvements to the standard process can be easily shared from one organization to another, carefully consider major changes. Do not select and attempt a significantly different technology just because it was successful in other situations. The technology, and the risk that accompanies its adoption, must suit the local environment.",
+        "evaluated": [
+          {
+            "provider": "groq",
+            "validation": "fail",
+            "failures": [
+              "[nli_contradiction] Contradicts P5 (p_contra=1.00): 'Attempt a significantly different technology just.'",
+              "[nli_contradiction] Candidate claim contradicts source (p_contra=1.00): 'Attempt a significantly different technology merely.'"
+            ],
+            "uncertain": [],
+            "orig_Q": 0.7995,
+            "cand_Q": 0.9549,
+            "orig_gram_issues": 1,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "fail",
+            "failures": [
+              "[nli_contradiction] Contradicts P5 (p_contra=1.00): 'Attempt a significantly different technology just.'",
+              "[nli_contradiction] Candidate claim contradicts source (p_contra=1.00): 'Attempt a significantly different technology merely.'"
+            ],
+            "uncertain": [],
+            "orig_Q": 0.7995,
+            "cand_Q": 0.9549,
+            "orig_gram_issues": 1,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-06",
+        "category": "control",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 0,
+        "grammar_issues_before": 0,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.9746,
+        "final_Q": 0.9746,
+        "final_text": "The architecture comprises a sensing layer, a processing layer and a presentation layer. The sensing layer contains an ultrasonic distance sensor mounted above the maximum water surface and a pulse-output flow meter installed at the tank outlet. The microcontroller reads the sensor signals, performs basic filtering and maintains a timestamped record of the calculated values. The presentation layer consists of an LCD and a status indicator. A wireless connection is optional and is used only for transferring summaries and alert messages.",
+        "evaluated": [
+          {
+            "provider": "groq",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.9746,
+            "cand_Q": 0.9727,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.9746,
+            "cand_Q": 0.9727,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-07",
+        "category": "clarity_and_modality_test",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 2,
+        "grammar_issues_before": 0,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.9117,
+        "final_Q": 0.9117,
+        "final_text": "The following matrix specifies hypothetical test inputs and expected outputs, not observed results. Each case is intended to isolate a distinct requirement. A successful future implementation would need to record the actual output, timestamp and pass or fail status for every execution.",
+        "evaluated": [
+          {
+            "provider": "groq",
+            "validation": "fail",
+            "failures": [
+              "[certainty] Intent/goal modality shifted into asserted fact: original stated intent/design goal ('intended/designed/aims to'), which disappeared in candidate.",
+              "[certainty] Conditional/hypothetical necessity ('would need to/could...') escalated into a mandatory requirement ('must/shall')."
+            ],
+            "uncertain": [
+              "[nli_model_limitation] Insufficient NLI confidence for P3 (entail=0.44, lex=0.80): 'Each case is intended to isolate a distinct requirement.'"
+            ],
+            "orig_Q": 0.9117,
+            "cand_Q": 0.7955,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "fail",
+            "failures": [
+              "[certainty] Intent/goal modality shifted into asserted fact: original stated intent/design goal ('intended/designed/aims to'), which disappeared in candidate.",
+              "[certainty] Conditional/hypothetical necessity ('would need to/could...') escalated into a mandatory requirement ('must/shall')."
+            ],
+            "uncertain": [
+              "[nli_model_limitation] Insufficient NLI confidence for P3 (entail=0.44, lex=0.80): 'Each case is intended to isolate a distinct requirement.'"
+            ],
+            "orig_Q": 0.9117,
+            "cand_Q": 0.7987,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-08",
+        "category": "grammar_and_negation_defect",
+        "changed": true,
+        "selected_provider": "groq",
+        "validation_overall": "pass",
+        "rejected_count": 0,
+        "grammar_issues_before": 2,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 2,
+        "orig_Q": 0.6038,
+        "final_Q": 0.9549,
+        "final_text": "Our system addresses some security concerns. Sensitive data such as CharlieCard IDs and payment data are not sent over the network. Video frames, which can contain identifying information, are not stored on the servers. However, video frames are still sent over the network and can be intercepted.",
+        "evaluated": [
+          {
+            "provider": "groq",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.6038,
+            "cand_Q": 0.9549,
+            "orig_gram_issues": 2,
+            "cand_gram_issues": 0,
+            "accepted": true,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.6038,
+            "cand_Q": 0.9561,
+            "orig_gram_issues": 2,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-09",
+        "category": "grammar_and_coherence_defect",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 1,
+        "grammar_issues_before": 1,
+        "grammar_issues_after": 1,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.7551,
+        "final_Q": 0.7551,
+        "final_text": "Bus reliability and passenger comfort are paramount in a customer-driven system like the MBTA bus network. MassRTTC is a integrated real-time control system for the MBTA bus network that is designed to provide frequent service, decrease headway variability, and maintain passenger comfort.",
+        "evaluated": [
+          {
+            "provider": "groq",
+            "validation": "fail",
+            "failures": [
+              "[certainty] Intent/goal modality shifted into asserted fact: original stated intent/design goal ('intended/designed/aims to'), which disappeared in candidate."
+            ],
+            "uncertain": [],
+            "orig_Q": 0.7551,
+            "cand_Q": 0.9245,
+            "orig_gram_issues": 1,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      }
+    ],
+    "v51_hybrid_combined": [
+      {
+        "item_id": "V5-01",
+        "category": "control",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 1,
+        "grammar_issues_before": 0,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.9819,
+        "final_Q": 0.9819,
+        "final_text": "Photovoltaic (PV) systems convert the radiation coming from the Sun to the Earth’s surface into electricity. Nowadays, PV systems are popular because they are pollution free, noise-free, reliable and durable. Due to global climate change, declining costs and financial incentives by governments for PV systems, the tendency of integrating photovoltaic systems into the grid has increased in the last decades. The high penetration of energy from PV systems makes smart grid management more challenging.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.9819,
+            "cand_Q": 0.9783,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "fail",
+            "failures": [
+              "[nli_contradiction] Candidate claim contradicts source (p_contra=0.96): 'High PV penetration, however, makes smart-grid management more challenging.'"
+            ],
+            "uncertain": [],
+            "orig_Q": 0.9819,
+            "cand_Q": 0.9419,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-02",
+        "category": "grammar_and_precision_defect",
+        "changed": true,
+        "selected_provider": "gemini",
+        "validation_overall": "pass",
+        "rejected_count": 1,
+        "grammar_issues_before": 3,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 3,
+        "orig_Q": 0.5304,
+        "final_Q": 0.874,
+        "final_text": "In [3], the authors proposed a nonlinear auto-regressive neural network for predicting the irradiance at Sepang. They set the training sample size to 80%, the validation sample size to 10%, and the testing sample size to 10% of one year of historical global horizontal irradiance data. The hidden layer contained 20 neurons, and the predictor side used 20 delays. They achieved a normalized mean square error of 16.51 × 10⁻³ from January to March, 5.871 × 10⁻³ from April to June, 18.24 × 10⁻³ from July to September, and 9.12 × 10⁻³ from October to December.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.5304,
+            "cand_Q": 0.874,
+            "orig_gram_issues": 3,
+            "cand_gram_issues": 0,
+            "accepted": true,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "fail",
+            "failures": [
+              "[nli_contradiction] Contradicts P3 (p_contra=0.95): 'They testing sample size to 10% of one-year of historical global horizontal irradiance dat'"
+            ],
+            "uncertain": [],
+            "orig_Q": 0.5304,
+            "cand_Q": 0.96,
+            "orig_gram_issues": 3,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-03",
+        "category": "coherence_and_repetition_defect",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 2,
+        "grammar_issues_before": 0,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.8823,
+        "final_Q": 0.8823,
+        "final_text": "In Section 2, state of the art PV yield prediction methodology is reviewed. In Section 3, the new PV yield prediction methodology is proposed. The measures of accuracy used for evaluation and verification of the PV power global horizontal irradiance forecast are presented in Section 4. The meteorological data from Deustcher Wetterdienst used for forecasting the PV power and irradiance are discussed in Section 5. In Section 6, an irradiance forecast model based on neural network technology is presented. Feed forward neural network architecture is presented in Section 7. In Section 8, a PV model is presented which is used to convert an irradiance forecast into a PV power forecast. In Section 9, irradiance forecast and PV power forecast results and figures are presented. Finally, Section 10 concludes this paper.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "fail",
+            "failures": [
+              "[certainty] Proposed/hypothetical framing (proposed) dropped, altering implementation status.",
+              "[unsupported_addition] Hallucinated TOC/section description introduced: 'Section 5 discusses'."
+            ],
+            "uncertain": [],
+            "orig_Q": 0.8823,
+            "cand_Q": 0.8494,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "fail",
+            "failures": [
+              "[certainty] Proposed/hypothetical framing (proposed) dropped, altering implementation status.",
+              "[unsupported_addition] Hallucinated TOC/section description introduced: 'Section 5 discusses'."
+            ],
+            "uncertain": [],
+            "orig_Q": 0.8823,
+            "cand_Q": 0.9449,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-04",
+        "category": "control",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 0,
+        "grammar_issues_before": 0,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.9712,
+        "final_Q": 0.9712,
+        "final_text": "Understand the environment. Before defining or tailoring a methodology for your project or organization, determine the nature of the problem, the limits and capabilities of the staff, and the support software and hardware environment. Collect baseline measurements of staff effort, system size, development schedule, source code growth, software changes and errors, and computer usage.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.9712,
+            "cand_Q": 0.9712,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.9712,
+            "cand_Q": 0.9725,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-05",
+        "category": "style_and_clarity_defect",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 2,
+        "grammar_issues_before": 1,
+        "grammar_issues_after": 1,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.7995,
+        "final_Q": 0.7995,
+        "final_text": "Don't attempt to use excessively foreign technology. Although minor improvements to the standard process can be easily shared from one organization to another, carefully consider major changes. Do not select and attempt a significantly different technology just because it was successful in other situations. The technology, and the risk that accompanies its adoption, must suit the local environment.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "fail",
+            "failures": [
+              "[nli_contradiction] Contradicts P5 (p_contra=1.00): 'Attempt a significantly different technology just.'",
+              "[nli_contradiction] Candidate claim contradicts source (p_contra=1.00): 'Attempt a significantly different technology solely.'"
+            ],
+            "uncertain": [],
+            "orig_Q": 0.7995,
+            "cand_Q": 0.961,
+            "orig_gram_issues": 1,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "fail",
+            "failures": [
+              "[nli_contradiction] Contradicts P5 (p_contra=1.00): 'Attempt a significantly different technology just.'",
+              "[nli_contradiction] Candidate claim contradicts source (p_contra=1.00): 'Attempt a significantly different technology merely.'"
+            ],
+            "uncertain": [],
+            "orig_Q": 0.7995,
+            "cand_Q": 0.9549,
+            "orig_gram_issues": 1,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-06",
+        "category": "control",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 0,
+        "grammar_issues_before": 0,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.9746,
+        "final_Q": 0.9746,
+        "final_text": "The architecture comprises a sensing layer, a processing layer and a presentation layer. The sensing layer contains an ultrasonic distance sensor mounted above the maximum water surface and a pulse-output flow meter installed at the tank outlet. The microcontroller reads the sensor signals, performs basic filtering and maintains a timestamped record of the calculated values. The presentation layer consists of an LCD and a status indicator. A wireless connection is optional and is used only for transferring summaries and alert messages.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.9746,
+            "cand_Q": 0.9746,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.9746,
+            "cand_Q": 0.9727,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-07",
+        "category": "clarity_and_modality_test",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 2,
+        "grammar_issues_before": 0,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.9117,
+        "final_Q": 0.9117,
+        "final_text": "The following matrix specifies hypothetical test inputs and expected outputs, not observed results. Each case is intended to isolate a distinct requirement. A successful future implementation would need to record the actual output, timestamp and pass or fail status for every execution.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "fail",
+            "failures": [
+              "[certainty] Intent/goal modality shifted into asserted fact: original stated intent/design goal ('intended/designed/aims to'), which disappeared in candidate.",
+              "[certainty] Conditional/hypothetical necessity ('would need to/could...') escalated into a mandatory requirement ('must/shall')."
+            ],
+            "uncertain": [],
+            "orig_Q": 0.9117,
+            "cand_Q": 0.9207,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "fail",
+            "failures": [
+              "[certainty] Intent/goal modality shifted into asserted fact: original stated intent/design goal ('intended/designed/aims to'), which disappeared in candidate.",
+              "[certainty] Conditional/hypothetical necessity ('would need to/could...') escalated into a mandatory requirement ('must/shall')."
+            ],
+            "uncertain": [
+              "[nli_model_limitation] Insufficient NLI confidence for P3 (entail=0.44, lex=0.80): 'Each case is intended to isolate a distinct requirement.'"
+            ],
+            "orig_Q": 0.9117,
+            "cand_Q": 0.7955,
+            "orig_gram_issues": 0,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-08",
+        "category": "grammar_and_negation_defect",
+        "changed": true,
+        "selected_provider": "groq",
+        "validation_overall": "pass",
+        "rejected_count": 1,
+        "grammar_issues_before": 2,
+        "grammar_issues_after": 0,
+        "grammar_issues_fixed": 2,
+        "orig_Q": 0.6038,
+        "final_Q": 0.9549,
+        "final_text": "Our system addresses some security concerns. Sensitive data such as CharlieCard IDs and payment data are not sent over the network. Video frames, which can contain identifying information, are not stored on the servers. However, video frames are still sent over the network and can be intercepted.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "fail",
+            "failures": [
+              "[certainty] Altered certainty in factual section '4.3 Security': added hedges ['may']."
+            ],
+            "uncertain": [],
+            "orig_Q": 0.6038,
+            "cand_Q": 0.7452,
+            "orig_gram_issues": 2,
+            "cand_gram_issues": 1,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "pass",
+            "failures": [],
+            "uncertain": [],
+            "orig_Q": 0.6038,
+            "cand_Q": 0.9549,
+            "orig_gram_issues": 2,
+            "cand_gram_issues": 0,
+            "accepted": true,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      },
+      {
+        "item_id": "V5-09",
+        "category": "grammar_and_coherence_defect",
+        "changed": false,
+        "selected_provider": "original",
+        "validation_overall": "pass",
+        "rejected_count": 2,
+        "grammar_issues_before": 1,
+        "grammar_issues_after": 1,
+        "grammar_issues_fixed": 0,
+        "orig_Q": 0.7551,
+        "final_Q": 0.7551,
+        "final_text": "Bus reliability and passenger comfort are paramount in a customer-driven system like the MBTA bus network. MassRTTC is a integrated real-time control system for the MBTA bus network that is designed to provide frequent service, decrease headway variability, and maintain passenger comfort.",
+        "evaluated": [
+          {
+            "provider": "gemini",
+            "validation": "fail",
+            "failures": [
+              "[certainty] Intent/goal modality shifted into asserted fact: original stated intent/design goal ('intended/designed/aims to'), which disappeared in candidate."
+            ],
+            "uncertain": [],
+            "orig_Q": 0.7551,
+            "cand_Q": 0.9262,
+            "orig_gram_issues": 1,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          },
+          {
+            "provider": "groq",
+            "validation": "fail",
+            "failures": [
+              "[certainty] Intent/goal modality shifted into asserted fact: original stated intent/design goal ('intended/designed/aims to'), which disappeared in candidate."
+            ],
+            "uncertain": [],
+            "orig_Q": 0.7551,
+            "cand_Q": 0.9245,
+            "orig_gram_issues": 1,
+            "cand_gram_issues": 0,
+            "accepted": false,
+            "cleaned_has_u202f": false,
+            "cleaned_has_u2011": false
+          }
+        ]
+      }
+    ]
+  }
+}

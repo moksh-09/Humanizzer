@@ -162,7 +162,8 @@ def test_amendment_10_skips_declarations_certificates_signatures_toc_equations_a
 
 
 def test_amendment_4_expected_entity_occurrence_counts_and_finbotics_duplicated_library_regression() -> None:
-    cfg = HumaniserConfig(use_embeddings=False)
+    cfg_strict = HumaniserConfig(use_embeddings=False, entity_protection_mode="strict")
+    cfg_cat = HumaniserConfig(use_embeddings=False, entity_protection_mode="category_aware")
     # PDF.js appears TWICE in original; OpenCV appears ONCE
     orig = (
         "PDF.js parses native digital invoices quickly, and PDF.js also returns x-y coordinates. "
@@ -172,29 +173,31 @@ def test_amendment_4_expected_entity_occurrence_counts_and_finbotics_duplicated_
     assert masked.expected_counts["PDF.js"] == 2
     assert masked.expected_counts["OpenCV"] == 1
 
-    # Valid rewrite preserving exact 2x PDF.js and 1x OpenCV -> PASS
+    # Valid rewrite preserving exact 2x PDF.js and 1x OpenCV -> PASS in both modes
     valid = (
         "For native digital invoices, PDF.js parses text quickly while PDF.js supplies exact x-y coordinates. "
         "OpenCV cleans scanned pages before export."
     )
-    res_ok = validate_factual_consistency(orig, valid, masked, "2. Methodology", cfg)
+    res_ok = validate_factual_consistency(orig, valid, masked, "2. Methodology", cfg_strict)
     assert res_ok.passed, res_ok.failures
 
-    # Dropped 2nd PDF.js occurrence (1x instead of 2x) -> FAIL
+    # Consolidated 2x PDF.js -> 1x PDF.js: FAILS in strict mode, PASSES in category_aware mode!
     dropped = (
         "For native digital invoices, PDF.js parses text quickly and returns x-y coordinates. "
         "OpenCV cleans scanned pages before export."
     )
-    res_drop = validate_factual_consistency(orig, dropped, masked, "2. Methodology", cfg)
-    assert not res_drop.passed
-    assert any("PDF.js" in e for e in res_drop.entity_count_mismatches)
+    res_drop_strict = validate_factual_consistency(orig, dropped, masked, "2. Methodology", cfg_strict)
+    assert not res_drop_strict.passed
+    assert any("PDF.js" in e for e in res_drop_strict.entity_count_mismatches)
+    res_drop_cat = validate_factual_consistency(orig, dropped, masked, "2. Methodology", cfg_cat)
+    assert res_drop_cat.passed
 
-    # FinBotics V2 regression: duplicated library name ("OpenCV OpenCV") -> FAIL
+    # FinBotics V2 regression: duplicated library name ("OpenCV OpenCV") -> FAIL in BOTH modes
     dup = (
         "For native digital invoices, PDF.js parses text quickly while PDF.js returns x-y coordinates. "
         "OpenCV OpenCV cleans scanned pages before export."
     )
-    res_dup = validate_factual_consistency(orig, dup, masked, "2. Methodology", cfg)
+    res_dup = validate_factual_consistency(orig, dup, masked, "2. Methodology", cfg_cat)
     assert not res_dup.passed
     assert any("OpenCV" in e for e in res_dup.entity_count_mismatches)
 

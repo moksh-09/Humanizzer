@@ -1,0 +1,75 @@
+# Optional Promptfoo Cross-Model Editorial Regression Configuration (TEMPLATE ONLY)
+# Do NOT run until user explicitly approves invoking `npx promptfoo@latest`.
+# Run with telemetry disabled:
+#   PROMPTFOO_DISABLE_TELEMETRY=1 npx promptfoo@latest eval -c data/v5_audit/promptfooconfig.example.yaml
+#
+# Policy: Evaluates ONLY factual preservation, grammar, clarity, coherence, and technical precision.
+# Never include AI-detector scores or detector-evasion assertions.
+
+description: "V5 Multi-Provider Academic Editorial Fidelity & Quality Matrix (Template)"
+
+prompts:
+  - |
+    You are an academic copyeditor. Improve grammar, clarity, coherence, and technical precision
+    ONLY where genuinely needed. Preserve every number, citation, unit, technical term, negation,
+    and requirement verbatim. Do NOT introduce LaTeX/Markdown markup or unprompted first-person voice.
+    If the paragraph is already clear and accurate, return it unchanged.
+
+    Paragraph:
+    {{text}}
+
+providers:
+  - id: google:gemini-3.5-flash-lite
+    label: "Arm A: Gemini 3.5 Flash-Lite"
+    config:
+      temperature: 0.35
+      maxOutputTokens: 512
+
+  - id: openai:chat:openai/gpt-oss-120b
+    label: "Arm B: Groq gpt-oss-120b"
+    config:
+      apiBaseUrl: https://api.groq.com/openai/v1
+      apiKeyEnvar: GROQ_API_KEY
+      temperature: 0.35
+      max_tokens: 512
+
+  - id: ollama:chat:gemma3:4b
+    label: "Arm C: Local Ollama gemma3:4b"
+    config:
+      temperature: 0.35
+
+defaultTest:
+  assert:
+    # Enforce zero introduced markdown/LaTeX markup
+    - type: not-regex
+      value: "(\\*\\*|\\$.*\\$|```)"
+    # Deterministic factual / number / citation preservation can be wired to a local Python grader:
+    # - type: python
+    #   value: file://promptfoo_factual_grader.py
+
+tests:
+  - description: "Authentic grammar typo + high numerical/citation density (Springer human)"
+    vars:
+      text: "In [3] the authors proposed a the nonlinear auto-regressive neural network for predicting the irradiance at Sepang. They set the training sample size to 80%, validation sample size to 10% and testing sample size to 10% of one-year of historical global horizontal irradiance data."
+    assert:
+      - type: contains
+        value: "[3]"
+      - type: contains
+        value: "80%"
+      - type: contains
+        value: "10%"
+      - type: not-icontains
+        value: "a the"
+
+  - description: "Authentic missing preposition + security negation (MIT mixed)"
+    vars:
+      text: "Our system addresses some security concerns. Sensitive data such CharlieCard IDs and payment data is not sent over the network. Video frames, which can have identifying information, are not stored on the servers. However, video frames are still sent over the network and can be intercepted."
+    assert:
+      - type: contains
+        value: "CharlieCard"
+      - type: icontains
+        value: "not sent"
+      - type: icontains
+        value: "not stored"
+      - type: icontains
+        value: "such as"
