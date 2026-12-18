@@ -27,7 +27,10 @@ from humaniser.llm.provider import LLMProvider, QuotaExhaustedError
 from humaniser.protect.masker import mask_protected_spans, restore_protected_spans
 from humaniser.protect.unicode_norm import normalize_llm_typography_artifacts
 from humaniser.quality.experimental import measure_experimental_signals
-from humaniser.quality.matrix import candidate_beats_original, evaluate_stylistic_quality
+from humaniser.quality.matrix import (
+    evaluate_candidate_selection,
+    evaluate_stylistic_quality,
+)
 from humaniser.quality.proposition_validator import validate_propositions
 from humaniser.segment.splitter import split_sentences
 from humaniser.semantic.graph import build_semantic_graph
@@ -453,9 +456,10 @@ def edit_paragraph_v4(
                 vstyle = evaluate_stylistic_quality(
                     original_text, restored, section_title, config, profile, block_type=block_type
                 )
-                beats = (vrep.overall != "fail") and candidate_beats_original(
+                sel_ok, sel_reason = evaluate_candidate_selection(
                     stylistic_before, vstyle, min_margin=config.min_v4_improvement_margin
                 )
+                beats = (vrep.overall != "fail") and sel_ok
                 if beats:
                     best_text, best_report, best_factual, best_style = restored, vrep, vfac, vstyle
                     best_is_revised = True
@@ -464,7 +468,7 @@ def edit_paragraph_v4(
                     reason = (
                         f"REJECTED ({vrep.overall}): {'; '.join(vfac.failures[:2])}"
                         if vrep.overall == "fail"
-                        else f"Kept original (no meaningful gain: Q={vstyle.overall_score:.3f} vs {stylistic_before.overall_score:.3f})"
+                        else f"Kept original (Q={vstyle.overall_score:.3f} vs {stylistic_before.overall_score:.3f}; veto={sel_reason})"
                     )
                 history.append(
                     RevisionEntry(
@@ -600,13 +604,20 @@ def edit_paragraph_v4(
             accepted = False
             if vrep.overall == "fail":
                 reason = f"REJECTED [{cand_provider.name}] (factual/proposition gate failed): {'; '.join(vfac.failures[:2])}"
-            elif candidate_beats_original(best_style, vstyle, min_margin=(0.005 if best_is_revised else config.min_v4_improvement_margin)):
-                best_text, best_report, best_factual, best_style = restored, vrep, vfac, vstyle
-                best_is_revised = True
-                accepted = True
-                reason = f"Selected candidate [{cand_provider.name}] ({angle_id}, gate={vrep.overall}, Q={vstyle.overall_score:.3f})"
             else:
-                reason = f"Kept stronger candidate/original over [{cand_provider.name}] (Q={vstyle.overall_score:.3f} vs {best_style.overall_score:.3f})"
+                sel_ok, sel_reason = evaluate_candidate_selection(
+                    best_style, vstyle, min_margin=(0.005 if best_is_revised else config.min_v4_improvement_margin)
+                )
+                if sel_ok:
+                    best_text, best_report, best_factual, best_style = restored, vrep, vfac, vstyle
+                    best_is_revised = True
+                    accepted = True
+                    reason = f"Selected candidate [{cand_provider.name}] ({angle_id}, gate={vrep.overall}, Q={vstyle.overall_score:.3f})"
+                else:
+                    reason = (
+                        f"Kept baseline over [{cand_provider.name}] "
+                        f"(Q={vstyle.overall_score:.3f} vs {best_style.overall_score:.3f}; veto={sel_reason})"
+                    )
 
             history.append(
                 RevisionEntry(
@@ -766,9 +777,8 @@ def edit_paragraph_v4(
             )
 
             margin = config.min_improvement_delta if best_is_revised else config.min_v4_improvement_margin
-            improved = (r_rep.overall != "fail") and candidate_beats_original(
-                best_style, r_style, min_margin=margin
-            )
+            sel_ok, sel_reason = evaluate_candidate_selection(best_style, r_style, min_margin=margin)
+            improved = (r_rep.overall != "fail") and sel_ok
             if r_rep.overall == "fail":
                 accepted = False
                 reason = f"ROLLED BACK (factual/proposition gate failed vs original): {'; '.join(r_fac.failures[:2])}"
@@ -779,7 +789,7 @@ def edit_paragraph_v4(
                 best_is_revised = True
             else:
                 accepted = False
-                reason = f"ROLLED BACK (no meaningful gain: {r_style.overall_score:.3f} vs {best_style.overall_score:.3f})"
+                reason = f"ROLLED BACK (Q={r_style.overall_score:.3f} vs {best_style.overall_score:.3f}; veto={sel_reason})"
 
             history.append(
                 RevisionEntry(
@@ -876,7 +886,8 @@ def edit_paragraph_v4(
                         original_text, diff_restored, section_title, config, profile, block_type=block_type
                     )
                     d_margin = 0.005 if best_is_revised else config.min_v4_improvement_margin
-                    d_acc = (d_rep.overall != "fail") and candidate_beats_original(best_style, d_style, min_margin=d_margin)
+                    d_ok, d_sel_reason = evaluate_candidate_selection(best_style, d_style, min_margin=d_margin)
+                    d_acc = (d_rep.overall != "fail") and d_ok
                     if d_rep.overall == "fail":
                         d_reason = f"REJECTED difficult-passage review: {'; '.join(d_fac.failures[:2])}"
                     elif d_acc:
@@ -884,7 +895,10 @@ def edit_paragraph_v4(
                         best_is_revised = True
                         d_reason = f"ACCEPTED difficult-passage review (gate={d_rep.overall}, Q={d_style.overall_score:.3f})"
                     else:
-                        d_reason = f"Retained stronger version over difficult-passage review (Q={d_style.overall_score:.3f} vs {best_style.overall_score:.3f})"
+                        d_reason = (
+                            f"Retained baseline over difficult-passage review "
+                            f"(Q={d_style.overall_score:.3f} vs {best_style.overall_score:.3f}; veto={d_sel_reason})"
+                        )
                     history.append(
                         RevisionEntry(
                             round_num=99,

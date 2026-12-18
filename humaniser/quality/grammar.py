@@ -293,6 +293,38 @@ def _is_plural_coord_subject(subj) -> bool:
     return True
 
 
+def _has_coord_premodifier(subj) -> bool:
+    """Return True when a singular head noun has distributive coordinated pre-modifiers joined by 'and'.
+
+    Examples: 'regional-language and handwriting support are not in place yet',
+    'hardware and software verification are required', 'input, schema, and output validation are performed'.
+    Such noun phrases are elliptical plural coordinations ('X [head] and Y head') and accept both
+    plural ('are') and singular ('is') verbs in formal technical English.
+    """
+    for child in subj.children:
+        if child.dep_ not in ("nmod", "compound", "amod"):
+            continue
+        # Walk conjunction chain on pre-head modifier (handles 2-part and 3+ part coordinated modifiers)
+        stack = [child]
+        visited: set[int] = set()
+        has_conj = False
+        has_and = False
+        while stack:
+            node = stack.pop()
+            if node.i in visited:
+                continue
+            visited.add(node.i)
+            for gc in node.children:
+                if gc.dep_ == "conj":
+                    has_conj = True
+                    stack.append(gc)
+                elif gc.dep_ == "cc" and gc.lower_ == "and":
+                    has_and = True
+        if has_conj and has_and:
+            return True
+    return False
+
+
 _KNOWN_VERB_LOOKALIKES_AS_NNS = {
     "behaves", "means", "requires", "specifies", "communicates", "records", "lowers",
     "processes", "handles", "works", "runs", "operates", "depends", "stores", "sends",
@@ -406,6 +438,8 @@ def _check_spacy_sentence_grammar(sent: str, sent_idx: int, *, block_type: str =
         # Clear singular noun (NN) + clear plural auxiliary/verb (are/were/have)
         if subj.tag_ == "NN" and verb_is_plural:
             if subj_low in ("number", "variety", "majority", "lot", "plenty", "percent", "pair", "couple", "portion", "subset", "series"):
+                continue
+            if _has_coord_premodifier(subj):
                 continue
             if any(c.dep_ == "prep" and c.lower_ == "of" and any(gc.tag_ == "NNS" for gc in c.children) for c in subj.children):
                 continue

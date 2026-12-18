@@ -4,7 +4,11 @@ from humaniser.quality.document_validator import (
 )
 from humaniser.quality.experimental import EXPERIMENTAL_DISCLAIMER, measure_experimental_signals
 from humaniser.quality.factual import validate_factual_consistency
-from humaniser.quality.matrix import candidate_beats_original, evaluate_stylistic_quality
+from humaniser.quality.matrix import (
+    candidate_beats_original,
+    evaluate_candidate_selection,
+    evaluate_stylistic_quality,
+)
 from humaniser.quality.metrics import (
     analyze_review_flags,
     compute_paragraph_metrics,
@@ -27,6 +31,7 @@ __all__ = [
     "validate_document_globally",
     "verify_exported_docx_integrity",
     "candidate_beats_original",
+    "evaluate_candidate_selection",
     "evaluate_stylistic_quality",
     "analyze_review_flags",
     "compute_paragraph_metrics",

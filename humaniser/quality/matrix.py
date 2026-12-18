@@ -220,7 +220,9 @@ _INTENT_MOD_CHECK_RE = re.compile(
     r"\b(?:aims?|seeks?|attempts?|would\s+need|could\s+require|would|could|might|may)\b",
     re.IGNORECASE,
 )
-_FIRST_PERSON_RE = re.compile(r"\b(we|our|ours|us|i|my)\b", re.IGNORECASE)
+_FIRST_PERSON_RE = re.compile(r"\b(we|our|ours|us|i|my|me)\b", re.IGNORECASE)
+_FIRST_PERSON_SUBJECT_RE = re.compile(r"\b(we|us|i|me)\b", re.IGNORECASE)
+_FIRST_PERSON_POSSESSIVE_RE = re.compile(r"\b(our|ours|my)\b", re.IGNORECASE)
 
 
 def _anchored_technical_precision(
@@ -320,11 +322,23 @@ def _author_intent_preservation(original: str, candidate: str) -> float:
     if dropped_quals:
         score -= min(0.24, dropped_quals * 0.10)
 
-    # Voice preservation: penalize unprompted 1st-person injection or deletion
+    # Voice preservation:
+    # - Unprompted 1st-person injection ("The model" -> "We" / "Our model") is a hard veto (-0.16).
+    # - Dropping explicit 1st-person subject agency ("We plan..." -> "The system...") is a hard veto (-0.16).
+    # - Normalizing only a possessive determiner ("Our prototype" -> "The prototype", with no I/we agency)
+    #   incurs a mild stylistic penalty (-0.03): cosmetic-only swaps still fail selection, while genuine
+    #   validated clarity improvements (e.g. splitting a 36w sentence) are not falsely vetoed.
     orig_fp = bool(_FIRST_PERSON_RE.search(norm_orig))
     cand_fp = bool(_FIRST_PERSON_RE.search(norm_cand))
-    if orig_fp != cand_fp:
+    orig_fp_subj = bool(_FIRST_PERSON_SUBJECT_RE.search(norm_orig))
+    cand_fp_subj = bool(_FIRST_PERSON_SUBJECT_RE.search(norm_cand))
+    orig_fp_poss = bool(_FIRST_PERSON_POSSESSIVE_RE.search(norm_orig))
+    if not orig_fp and cand_fp:
         score -= 0.16
+    elif orig_fp_subj and not cand_fp_subj:
+        score -= 0.16
+    elif not orig_fp_subj and orig_fp_poss and not cand_fp:
+        score -= 0.03
 
     return _clamp01(score)
 
@@ -721,39 +735,60 @@ def _core_prose_score(q: StylisticQualityResult) -> float:
     )
 
 
-def candidate_beats_original(
+def evaluate_candidate_selection(
     orig_style: StylisticQualityResult,
     cand_style: StylisticQualityResult,
     *,
     min_margin: float = 0.03,
-) -> bool:
-    """Return True ONLY when candidate meaningfully improves grammar, clarity, coherence, or precision."""
+) -> tuple[bool, str]:
+    """Return (accepted, reason) indicating whether candidate meaningfully improves on original/baseline."""
     # 1. Hard non-regression vetoes: never trade new grammar/precision/intent/defect regressions for style tweaks
     if cand_style.grammar_issue_count > orig_style.grammar_issue_count:
-        return False
+        return (
+            False,
+            f"grammar_regression ({cand_style.grammar_issue_count} > {orig_style.grammar_issue_count} issues)",
+        )
     if cand_style.technical_precision < orig_style.technical_precision - 0.05:
-        return False
+        return (
+            False,
+            f"technical_precision_drop ({cand_style.technical_precision:.3f} < {orig_style.technical_precision - 0.05:.3f})",
+        )
     if cand_style.author_intent_preservation < orig_style.author_intent_preservation - 0.04:
-        return False
+        return (
+            False,
+            f"author_intent_preservation_drop ({cand_style.author_intent_preservation:.3f} < {orig_style.author_intent_preservation - 0.04:.3f})",
+        )
     if cand_style.defect_free_score < orig_style.defect_free_score - 0.015:
-        return False
+        return (
+            False,
+            f"defect_free_regression ({cand_style.defect_free_score:.3f} < {orig_style.defect_free_score - 0.015:.3f})",
+        )
     # 2. Never reward sentence splitting that degrades discourse coherence (e.g. FinBotics p_0087, p_0120)
     if cand_style.coherence < orig_style.coherence - 0.025:
-        return False
+        return (
+            False,
+            f"coherence_regression ({cand_style.coherence:.3f} < {orig_style.coherence - 0.025:.3f})",
+        )
     # 3. Never accept candidates that introduce new bare demonstrative pronoun openers ("It still supports...")
     if cand_style.bare_pronoun_count > orig_style.bare_pronoun_count:
-        return False
+        return (
+            False,
+            f"bare_pronoun_opener_introduced ({cand_style.bare_pronoun_count} > {orig_style.bare_pronoun_count})",
+        )
     # 4. Never accept newly introduced choppy <7-word stubs on already clean prose
     if (
         cand_style.choppy_fragment_count > orig_style.choppy_fragment_count
         and orig_style.issue_density_per_100w <= 0.5
     ):
-        return False
+        return (
+            False,
+            f"choppy_fragment_introduced ({cand_style.choppy_fragment_count} > {orig_style.choppy_fragment_count})",
+        )
 
     # 5. Verified grammatical correction path (V5.1): fixing real grammatical defects without regressions is recognized!
     fixed_grammar = cand_style.grammar_issue_count < orig_style.grammar_issue_count
     if fixed_grammar and cand_style.overall_score >= orig_style.overall_score + 0.015:
-        return True
+        return True, "verified_grammar_improvement"
 
     orig_core = _core_prose_score(orig_style)
     cand_core = _core_prose_score(cand_style)
@@ -761,12 +796,29 @@ def candidate_beats_original(
 
     # 6. Require genuine improvement in substantive clarity/grammar/coherence/conciseness/precision
     if not removed_defect and cand_core < orig_core + 0.012:
-        return False
+        return (
+            False,
+            f"insufficient_core_prose_gain (core={cand_core:.3f} vs {orig_core:.3f})",
+        )
 
     headroom = max(0.0, 1.0 - orig_style.overall_score)
     effective_margin = min(min_margin, max(0.015, headroom * 0.25))
     if cand_style.overall_score >= orig_style.overall_score + effective_margin:
-        return True
+        return True, "quality_margin_met"
     if removed_defect and cand_style.overall_score >= orig_style.overall_score + 0.005:
-        return True
-    return False
+        return True, "defect_removed_with_gain"
+    return (
+        False,
+        f"below_quality_margin (Q={cand_style.overall_score:.3f} vs {orig_style.overall_score:.3f}, need +{effective_margin:.3f})",
+    )
+
+
+def candidate_beats_original(
+    orig_style: StylisticQualityResult,
+    cand_style: StylisticQualityResult,
+    *,
+    min_margin: float = 0.03,
+) -> bool:
+    """Return True ONLY when candidate meaningfully improves grammar, clarity, coherence, or precision."""
+    accepted, _ = evaluate_candidate_selection(orig_style, cand_style, min_margin=min_margin)
+    return accepted

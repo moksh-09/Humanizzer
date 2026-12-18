@@ -40,13 +40,17 @@ _LEADING_DISCOURSE_CUES: list[tuple[RelationType, re.Pattern[str]]] = [
 
 # Intra-clause explicit directional claim patterns:
 # (rel_type, direction: 'lhs_to_rhs' | 'rhs_to_lhs', pattern)
+# NOTE: Passive/participial patterns ('X followed by Y', 'Y preceded by X', 'Y caused by X', 'Y required by X')
+# MUST precede active patterns, and active past participles guard with `(?!\s+by\b)` so passive constructions
+# never invert direction.
 _DIRECTED_CLAIM_PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
-    # Passive causal: "B was caused/triggered/induced/driven by A" -> A causes B (rhs_to_lhs!)
+    # Passive/participial causal: "B [was] caused/triggered/induced/driven by A" -> A causes B (rhs_to_lhs!)
     (
         "cause",
         "rhs_to_lhs",
         re.compile(
-            r"^(.{3,}?)\s+(?:is|are|was|were|be|been)\s+(not\s+)?(caused|triggered|induced|driven|produced|generated)\s+by\s+(.{3,})$",
+            r"^(.{3,}?)(?:\s*,\s*|\s+)(?:(?:is|are|was|were|be|been)\s+)?(?:(not)\s+)?"
+            r"((?:caused|triggered|induced|driven|produced|generated)\s+by)\s+(.{3,})$",
             re.IGNORECASE,
         ),
     ),
@@ -55,8 +59,18 @@ _DIRECTED_CLAIM_PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
         "cause",
         "lhs_to_rhs",
         re.compile(
-            r"^(.{3,}?)\s+(?:(?:does|do|did)\s+(not)\s+)?(causes?|caused|triggers?|triggered|induces?|induced|"
+            r"^(.{3,}?)\s+(?:(?:does|do|did)\s+(not)\s+)?"
+            r"(causes?|caused(?!\s+by\b)|triggers?|triggered(?!\s+by\b)|induces?|induced(?!\s+by\b)|"
             r"drives?|drove|leads?\s+to|led\s+to|results?\s+in|resulted\s+in)\s+(.{3,})$",
+            re.IGNORECASE,
+        ),
+    ),
+    # Passive/participial requirement: "B [is/was] required by A" -> A requires B (rhs_to_lhs!)
+    (
+        "requirement",
+        "rhs_to_lhs",
+        re.compile(
+            r"^(.{3,}?)(?:\s*,\s*|\s+)(?:(?:is|are|was|were|be|been)\s+)?(?:(not)\s+)?(required\s+by)\s+(.{3,})$",
             re.IGNORECASE,
         ),
     ),
@@ -65,25 +79,55 @@ _DIRECTED_CLAIM_PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
         "requirement",
         "lhs_to_rhs",
         re.compile(
-            r"^(.{3,}?)\s+(?:(?:does|do|did)\s+(not)\s+)?(requires?|required|depends?\s+on|depended\s+on|relies?\s+on|relied\s+on)\s+(.{3,})$",
+            r"^(.{3,}?)\s+(?:(?:does|do|did)\s+(not)\s+)?"
+            r"(requires?|required(?!\s+by\b)|depends?\s+on|depended\s+on|relies?\s+on|relied\s+on)\s+(.{3,})$",
             re.IGNORECASE,
         ),
     ),
-    # Temporal precedence: "A precedes / occurs before B" -> A before B
+    # Passive/participial sequence: "A [is/was] followed by B" -> A before B (lhs_to_rhs!)
     (
         "sequence",
         "lhs_to_rhs",
         re.compile(
-            r"^(.{3,}?)\s+(?:(?:does|do|did)\s+(not)\s+)?(precedes?|preceded|(?:occurs?|runs?|happens?|executes?|comes?)\s+before)\s+(.{3,})$",
+            r"^(.{3,}?)(?:\s*,\s*|\s+)(?:(?:is|are|was|were|be|been)\s+)?(?:(not)\s+)?(followed\s+by)\s+(.{3,})$",
             re.IGNORECASE,
         ),
     ),
-    # Temporal following: "B follows / occurs after A" -> A before B (rhs_to_lhs!)
+    # Passive/participial sequence: "B [is/was] preceded by A" -> A before B (rhs_to_lhs!)
     (
         "sequence",
         "rhs_to_lhs",
         re.compile(
-            r"^(.{3,}?)\s+(?:(?:does|do|did)\s+(not)\s+)?(follows?|followed|(?:occurs?|runs?|happens?|executes?|comes?)\s+after)\s+(.{3,})$",
+            r"^(.{3,}?)(?:\s*,\s*|\s+)(?:(?:is|are|was|were|be|been)\s+)?(?:(not)\s+)?(preceded\s+by)\s+(.{3,})$",
+            re.IGNORECASE,
+        ),
+    ),
+    # Active temporal precedence: "A precedes / occurs before B" -> A before B
+    (
+        "sequence",
+        "lhs_to_rhs",
+        re.compile(
+            r"^(.{3,}?)\s+(?:(?:does|do|did)\s+(not)\s+)?"
+            r"(precedes?|preceded(?!\s+by\b)|(?:occurs?|runs?|happens?|executes?|comes?)\s+before)\s+(.{3,})$",
+            re.IGNORECASE,
+        ),
+    ),
+    # Active temporal following: "B follows / occurs after A" -> A before B (rhs_to_lhs!)
+    (
+        "sequence",
+        "rhs_to_lhs",
+        re.compile(
+            r"^(.{3,}?)\s+(?:(?:does|do|did)\s+(not)\s+)?"
+            r"(follows?|followed(?!\s+by\b)|(?:occurs?|runs?|happens?|executes?|comes?)\s+after)\s+(.{3,})$",
+            re.IGNORECASE,
+        ),
+    ),
+    # Sequential clause ordering: "X, then Y" / "X and then Y" (excluding conditional "If/Unless X, then Y") -> X before Y
+    (
+        "sequence",
+        "lhs_to_rhs",
+        re.compile(
+            r"^(?!\s*(?:if|unless|provided|assuming)\b)(.{3,}?)(?:\s*,\s*|\s+and\s+)(not\s+)?(then)\s+(.{3,})$",
             re.IGNORECASE,
         ),
     ),
@@ -128,6 +172,28 @@ def _span_similarity(a: str, b: str) -> float:
     return (2 * p * r / (p + r)) if (p + r) > 0 else 0.0
 
 
+_LEADING_ADV_CLAUSE_RE = re.compile(
+    r"^(?:when|whenever|while|if|once|after|before|although|though|because|since)\b[^,]{3,},\s*",
+    re.IGNORECASE,
+)
+
+
+def _strip_shared_leading_words(a: str, b: str) -> tuple[str, str]:
+    """Strip an identical leading carrier prefix (e.g. 'the image route executes') when both spans keep >=1 content stem."""
+    wa = a.split()
+    wb = b.split()
+    k = 0
+    while k < min(len(wa), len(wb)) and wa[k].lower().strip(",;:") == wb[k].lower().strip(",;:"):
+        k += 1
+    if k == 0:
+        return a, b
+    ra = " ".join(wa[k:]).strip(" ,;")
+    rb = " ".join(wb[k:]).strip(" ,;")
+    if _content_stems(ra) and _content_stems(rb):
+        return ra, rb
+    return a, b
+
+
 def _extract_directed_claims(propositions: list) -> list[DirectedClaim]:
     """Extract explicit intra-clause directional causal, temporal, requirement, and comparative claims."""
     claims: list[DirectedClaim] = []
@@ -139,12 +205,17 @@ def _extract_directed_claims(propositions: list) -> list[DirectedClaim]:
             m = pat.match(clean)
             if not m:
                 continue
-            lhs = m.group(1).strip(" ,;")
+            lhs = _LEADING_ADV_CLAUSE_RE.sub("", m.group(1).strip(" ,;")).strip(" ,;")
             neg_tok = m.group(2)
             cue = m.group(3).strip().lower()
             rhs = m.group(4).strip(" ,;")
-            # Trim trailing context prepositional phrases ("in the treated mouse cohort") off rhs for cleaner core comparison
-            rhs_core = re.split(r"\s+(?:in\s+the|during|across|among|within)\s+", rhs, maxsplit=1, flags=re.IGNORECASE)[0].strip(" ,;")
+            # Trim trailing context/result clauses off rhs for cleaner directional core comparison
+            rhs_core = re.split(
+                r"\s+(?:in\s+the|during|across|among|within|so\s+that|so\s+their|so\s+its|so\s+the|such\s+that|which|where)\s+|;\s*",
+                rhs,
+                maxsplit=1,
+                flags=re.IGNORECASE,
+            )[0].strip(" ,;")
             if len(lhs.split()) < 1 or len(rhs_core.split()) < 1:
                 continue
             src_span, dst_span = (lhs, rhs_core) if direction == "lhs_to_rhs" else (rhs_core, lhs)
@@ -395,6 +466,14 @@ def compare_semantic_graphs(
                 continue
             fwd_sc = _span_similarity(o_dc.source_span, c_dc.source_span) + _span_similarity(o_dc.target_span, c_dc.target_span)
             rev_sc = _span_similarity(o_dc.source_span, c_dc.target_span) + _span_similarity(o_dc.target_span, c_dc.source_span)
+            # Also compare after stripping a shared grammatical carrier prefix (e.g. 'the image route executes X followed by Y')
+            o_src_t, c_src_t = _strip_shared_leading_words(o_dc.source_span, c_dc.source_span)
+            if (o_src_t != o_dc.source_span or c_src_t != c_dc.source_span):
+                fwd_t = _span_similarity(o_src_t, c_src_t) + _span_similarity(o_dc.target_span, c_dc.target_span)
+                rev_t = _span_similarity(o_src_t, c_dc.target_span) + _span_similarity(o_dc.target_span, c_src_t)
+                if rev_t >= 1.15 and fwd_t < 0.30:
+                    fwd_sc = fwd_t
+                    rev_sc = rev_t
             if fwd_sc > best_fwd:
                 best_fwd = fwd_sc
                 matched_dc = c_dc
