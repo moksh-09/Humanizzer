@@ -193,19 +193,25 @@ def count_literal_occurrences(text: str, literal: str, *, all_literals: list[str
     return counts.get(literal, 0)
 
 
-def _detect_accidental_duplication(text: str, literal: str) -> str | None:
-    """Detect accidental duplication like 'PDF.js—PDF.js', 'PDF.js PDF.js', 'OpenCV / OpenCV', 'TallyPrime XML XML'."""
+def _detect_accidental_duplication(text: str, literal: str, original_text: str = "") -> str | None:
+    """Detect accidental duplication like 'PDF.js—PDF.js', 'PDF.js and PDF.js', 'OpenCV (OpenCV)', 'TallyPrime XML XML'."""
     esc = re.escape(literal)
-    dup_re = re.compile(rf"{esc}\s*(?:[-–—/,;:]\s*)?{esc}", re.IGNORECASE)
-    m = dup_re.search(text)
-    if m:
-        return m.group(0)
+    patterns = [
+        re.compile(rf"(?<!\w){esc}\s*(?:[-–—/,;:]\s*)?{esc}(?!\w)", re.IGNORECASE),
+        re.compile(rf"(?<!\w){esc}\s+(?:and|or)\s+{esc}(?!\w)", re.IGNORECASE),
+        re.compile(rf"(?<!\w){esc}\s*\(\s*{esc}\s*\)", re.IGNORECASE),
+    ]
+    for pat in patterns:
+        m = pat.search(text)
+        if m and (not original_text or not pat.search(original_text)):
+            return m.group(0)
     # Multi-word tail duplication (e.g., "TallyPrime XML XML")
     parts = literal.split()
     if len(parts) >= 2:
         tail = re.escape(parts[-1])
-        m2 = re.compile(rf"{esc}\s+{tail}\b", re.IGNORECASE).search(text)
-        if m2:
+        pat2 = re.compile(rf"(?<!\w){esc}\s+{tail}\b", re.IGNORECASE)
+        m2 = pat2.search(text)
+        if m2 and (not original_text or not pat2.search(original_text)):
             return m2.group(0)
     return None
 
@@ -409,8 +415,8 @@ def validate_protected_entities(
         expected = span.expected_count
         actual = cand_counts.get(canon, 0)
 
-        # Always detect accidental duplication (e.g. "PDF.js—PDF.js", "OpenCV OpenCV")
-        dup_hit = _detect_accidental_duplication(norm_cand, normalize_for_validation(canon))
+        # Always detect accidental duplication (e.g. "PDF.js—PDF.js", "OpenCV and OpenCV", "Redis (Redis)")
+        dup_hit = _detect_accidental_duplication(norm_cand, normalize_for_validation(canon), norm_orig)
         if dup_hit:
             failures.append(f"Accidental duplication detected: '{dup_hit}'.")
             audit.append({"entity": canon, "level": span.level, "expected": expected, "actual": actual, "status": "fail", "detail": f"duplication:{dup_hit}"})

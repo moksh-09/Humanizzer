@@ -27,6 +27,8 @@ from humaniser.engine.reconstructor_v6 import (
     build_v6_critique_revision_prompt,
     build_v6_cross_critique_prompt,
 )
+from humaniser.engine.sentence_group_v6 import reconstruct_paragraph_by_groups
+from humaniser.linguistic.diagnostics_v6 import compute_linguistic_diagnostics
 from humaniser.linguistic.multilevel import (
     DocumentLinguisticProfile,
     analyze_paragraph_multilevel,
@@ -130,10 +132,16 @@ def edit_paragraph_v6(
     remaining_call_budget: int = 80,
     block_type: str = "body",
     secondary_llm: LLMProvider | None = None,
+    tertiary_llm: LLMProvider | None = None,
     doc_profile: DocumentLinguisticProfile | None = None,
 ) -> V4EditResult:
-    """Execute full V6 L1-L6 analysis, multi-approach reconstruction, cross-model critique, and zero-drift selection."""
+    """Execute full V6/V6.1 L1-L6 analysis, contextual 2-3 sentence-group reconstruction, tri-model critique, and zero-drift selection."""
     section_title = context_pack.section_title
+    is_comp_para = config.edit_mode == "comprehensive_paraphrase"
+    mlx_scorer = next(
+        (p for p in (llm, secondary_llm, tertiary_llm) if p is not None and p.name.startswith("mlx:") and p.available),
+        None,
+    )
     orig_analysis = analyze_paragraph_multilevel(
         original_text,
         section_title=section_title,
@@ -211,6 +219,10 @@ def edit_paragraph_v6(
         )
     ]
 
+    orig_diag_v61 = compute_linguistic_diagnostics(
+        original_text,
+        mlx_scorer=mlx_scorer if config.enable_experimental_signals else None,
+    )
     trace: list[dict] = [
         {
             "stage": "v6_multilevel_before",
@@ -219,6 +231,10 @@ def edit_paragraph_v6(
         {
             "stage": "v6_quality_before",
             "data": orig_v6.to_dict(),
+        },
+        {
+            "stage": "v61_diagnostics_before",
+            "data": orig_diag_v61.to_dict(),
         },
     ]
 
@@ -248,99 +264,37 @@ def edit_paragraph_v6(
     live_calls_used = 0
     call_breakdown: dict[str, int] = {
         "round_0_initial": 0,
+        "v61_sentence_group": 0,
         "v6_cross_critique": 0,
         "round_1_repair": 0,
         "round_2_repair": 0,
     }
     quota_exhausted_flag = False
     has_secondary = bool(secondary_llm is not None and secondary_llm.available)
-    primary_exhausted = False
-    secondary_exhausted = False
+    has_tertiary = bool(tertiary_llm is not None and tertiary_llm.available)
+    active_providers: list[LLMProvider] = [llm]
+    if has_secondary and secondary_llm is not None:
+        active_providers.append(secondary_llm)
+    if has_tertiary and tertiary_llm is not None:
+        active_providers.append(tertiary_llm)
+    exhausted_names: set[str] = set()
+    sentence_group_traces: list[dict] = []
 
     def _can_spend() -> bool:
         return live_calls_used < remaining_call_budget
+
+    def _is_alive(prov: LLMProvider | None) -> bool:
+        return bool(prov is not None and prov.available and prov.name not in exhausted_names)
 
     seen_candidates: set[str] = {_norm_dedup(original_text)}
     # Track all evaluated non-original candidates: (cid, text, provider_tag, vrep, vfac, v6_score, analysis)
     pool: list[tuple[str, str, str, ValidationReport, FactualValidationResult, V6QualityScore, object]] = []
     critiques_log: list[dict] = []
 
-    # ---- PHASE 5 & 6 ROUND 0: Multi-Approach Generation Across Gemini & Groq ----
-    approaches = list(orig_analysis.plan.suggested_approaches)
-    # Pad with remaining approaches if num_candidates exceeds suggested list
-    for fallback_app in (
-        "structural_reconstruction",
-        "technical_precision",
-        "plain_language_simplification",
-        "sentence_paragraph_coherence",
-        "comprehensive_editorial",
-    ):
-        if fallback_app not in approaches:
-            approaches.append(fallback_app)
-    n_cands = max(1, min(config.num_candidates, len(approaches)))
-    if has_secondary and n_cands < 2:
-        n_cands = 2
-
-    for c_idx in range(n_cands):
-        if not _can_spend():
-            break
-        approach_id = approaches[c_idx]
-        # Alternate Gemini / Groq in hybrid mode so both contribute independent approaches
-        use_sec = has_secondary and (c_idx % 2 == 1) and not secondary_exhausted
-        if use_sec:
-            cand_provider = secondary_llm  # type: ignore[assignment]
-        elif not primary_exhausted:
-            cand_provider = llm
-        elif has_secondary and not secondary_exhausted:
-            cand_provider = secondary_llm  # type: ignore[assignment]
-        else:
-            quota_exhausted_flag = True
-            break
-
-        sys_p, usr_p = build_v6_approach_prompt(
-            approach_id,
-            masked_obj,
-            orig_analysis,
-            context_pack,
-            orig_graph,
-            config,
-            doc_profile=doc_profile,
-        )
-        temp = min(0.65, config.llm_temperature + 0.05 * (c_idx % 3))
-        try:
-            raw_out, spent_live = _call_provider_counted(
-                cand_provider,
-                sys_p,
-                usr_p,
-                temperature=temp,
-                max_tokens=1100,
-                cache_salt=f"v6_r0_{c_idx}_{approach_id}_{context_pack.pack_hash}",
-            )
-        except QuotaExhaustedError:
-            if cand_provider is llm:
-                primary_exhausted = True
-            else:
-                secondary_exhausted = True
-            if primary_exhausted and (not has_secondary or secondary_exhausted):
-                quota_exhausted_flag = True
-                break
-            continue
-
-        if spent_live:
-            live_calls_used += 1
-        call_breakdown["round_0_initial"] += 1
-        pk = f"provider:{cand_provider.name}"
-        call_breakdown[pk] = call_breakdown.get(pk, 0) + 1
-
-        if not raw_out:
-            continue
-        cleaned = _clean_llm_output(raw_out)
-        restored, _ = restore_protected_spans(cleaned, masked_obj)
-        restored = normalize_llm_typography_artifacts(restored, original_text)
+    def _register_candidate(cid: str, restored: str, prov_name: str, raw_before_restore: str | None = None) -> None:
         if not restored or _norm_dedup(restored) in seen_candidates:
-            continue
+            return
         seen_candidates.add(_norm_dedup(restored))
-
         vrep, vfac = validate_propositions(
             original_text,
             restored,
@@ -348,7 +302,7 @@ def edit_paragraph_v6(
             section_title,
             config,
             original_graph=orig_graph,
-            raw_before_restore=cleaned,
+            raw_before_restore=raw_before_restore,
         )
         c_ana = analyze_paragraph_multilevel(
             restored,
@@ -370,12 +324,121 @@ def edit_paragraph_v6(
             cand_analysis=c_ana,
             block_type=block_type,
         )
-        prov_short = cand_provider.name.split(":", 1)[0]
-        cid = f"v6_r0_c{c_idx + 1}_{approach_id}_{prov_short}"
-        pool.append((cid, restored, cand_provider.name, vrep, vfac, v6_sc, c_ana))
+        pool.append((cid, restored, prov_name, vrep, vfac, v6_sc, c_ana))
 
-    # ---- PHASE 6 CROSS-MODEL CRITIQUE (Gemini <-> Groq) & TARGETED REVISION ----
+    # ---- SECTION 4 & 6 ROUND 0: Contextual 2-3 Sentence-Group Reconstruction + Multi-Provider Approaches ----
+    approaches = list(orig_analysis.plan.suggested_approaches)
+    for fallback_app in (
+        "structural_reconstruction",
+        "technical_precision",
+        "plain_language_simplification",
+        "sentence_paragraph_coherence",
+        "comprehensive_editorial",
+    ):
+        if fallback_app not in approaches:
+            approaches.append(fallback_app)
+    n_cands = max(len(active_providers), min(config.num_candidates, len(approaches)))
+
+    for c_idx in range(n_cands):
+        if not _can_spend():
+            break
+        approach_id = approaches[c_idx % len(approaches)]
+        alive_provs = [p for p in active_providers if _is_alive(p)]
+        if not alive_provs:
+            quota_exhausted_flag = True
+            break
+        cand_provider = alive_provs[c_idx % len(alive_provs)]
+        prov_short = cand_provider.name.split(":", 1)[0]
+
+        # Use contextual 2-3 sentence-group reconstruction for fine-tuned local MLX (its trained specialty)
+        # or single-provider >=4-sentence paragraphs, while allowing cloud peers (Gemini/Groq) in tri-model
+        # local_hybrid to ALSO contribute whole-paragraph reconstructions so both strategies compete holistically!
+        use_sent_groups = bool(
+            config.v6_sentence_group_mode
+            and (
+                cand_provider.name.startswith("mlx:")
+                or (len(alive_provs) == 1 and orig_analysis.sentence_count >= 4 and c_idx == 0)
+            )
+        )
+
+        temp = min(0.70, config.llm_temperature + 0.05 * (c_idx % 3))
+        if use_sent_groups:
+            try:
+                stitched, g_traces, g_live, g_logical = reconstruct_paragraph_by_groups(
+                    original_text,
+                    orig_graph,
+                    orig_analysis,
+                    context_pack,
+                    config,
+                    cand_provider,
+                    remaining_budget=max(1, remaining_call_budget - live_calls_used),
+                    temperature=temp,
+                    cache_salt_prefix=f"v61_sg_r0_{c_idx}_{approach_id}",
+                    comprehensive_paraphrase=is_comp_para,
+                    doc_profile=doc_profile,
+                )
+            except QuotaExhaustedError:
+                exhausted_names.add(cand_provider.name)
+                if not any(_is_alive(p) for p in active_providers):
+                    quota_exhausted_flag = True
+                    break
+                continue
+            live_calls_used += g_live
+            call_breakdown["v61_sentence_group"] += g_logical
+            call_breakdown["round_0_initial"] += g_logical
+            pk = f"provider:{cand_provider.name}"
+            call_breakdown[pk] = call_breakdown.get(pk, 0) + g_logical
+            sentence_group_traces.append(
+                {"candidate_idx": c_idx + 1, "provider": cand_provider.name, "groups": g_traces}
+            )
+            if stitched:
+                cid = f"v61_r0_c{c_idx + 1}_sentgroup_{prov_short}"
+                _register_candidate(cid, stitched, cand_provider.name, raw_before_restore=None)
+            continue
+
+        sys_p, usr_p = build_v6_approach_prompt(
+            approach_id,
+            masked_obj,
+            orig_analysis,
+            context_pack,
+            orig_graph,
+            config,
+            doc_profile=doc_profile,
+        )
+        try:
+            raw_out, spent_live = _call_provider_counted(
+                cand_provider,
+                sys_p,
+                usr_p,
+                temperature=temp,
+                max_tokens=1100,
+                cache_salt=f"v6_r0_{c_idx}_{approach_id}_{context_pack.pack_hash}",
+            )
+        except QuotaExhaustedError:
+            exhausted_names.add(cand_provider.name)
+            if not any(_is_alive(p) for p in active_providers):
+                quota_exhausted_flag = True
+                break
+            continue
+
+        if spent_live:
+            live_calls_used += 1
+        call_breakdown["round_0_initial"] += 1
+        pk = f"provider:{cand_provider.name}"
+        call_breakdown[pk] = call_breakdown.get(pk, 0) + 1
+
+        if not raw_out:
+            continue
+        cleaned = _clean_llm_output(raw_out)
+        restored, _ = restore_protected_spans(cleaned, masked_obj)
+        restored = normalize_llm_typography_artifacts(restored, original_text)
+        cid = f"v6_r0_c{c_idx + 1}_{approach_id}_{prov_short}"
+        _register_candidate(cid, restored, cand_provider.name, raw_before_restore=cleaned)
+
+    # ---- SECTION 6 MULTI-MODEL CROSS-CRITIQUE (Local MLX + Gemini Technical/Coherence + Groq Grammar) ----
     def _has_perfect_clean_winner() -> bool:
+        if is_comp_para and config.v6_critique_rounds >= 2:
+            return False  # Allow specialized cross-model refinement when multi-round review is requested
         for _cid, _t, _p, rep, _f, sc, _a in pool:
             if (
                 rep.overall == "pass"
@@ -391,26 +454,43 @@ def edit_paragraph_v6(
             if not _can_spend():
                 break
 
-            # Select best candidate from each provider family for cross-critique
-            critique_jobs: list[tuple[LLMProvider, tuple]] = []
-            if has_secondary:
-                gem_cands = [x for x in pool if x[2] == llm.name]
-                groq_cands = [x for x in pool if x[2] == secondary_llm.name]  # type: ignore[union-attr]
-                if groq_cands and not primary_exhausted:
-                    best_groq = max(groq_cands, key=lambda x: (1 if x[3].overall == "pass" else 0, x[5].overall_score))
-                    critique_jobs.append((llm, best_groq))
-                if gem_cands and not secondary_exhausted:
-                    best_gem = max(gem_cands, key=lambda x: (1 if x[3].overall == "pass" else 0, x[5].overall_score))
-                    critique_jobs.append((secondary_llm, best_gem))  # type: ignore[arg-type]
-            elif not primary_exhausted:
-                best_any = max(pool, key=lambda x: (1 if x[3].overall == "pass" else 0, x[5].overall_score))
-                critique_jobs.append((llm, best_any))
+            # Build role-specialized cross-model critique jobs:
+            # - Gemini -> technical_coherence audit of best Local MLX (or Groq) candidate
+            # - Groq   -> grammar_syntax audit of best Local MLX (or Gemini) candidate
+            critique_jobs: list[tuple[LLMProvider, tuple, str]] = []
+            gemini_prov = next((p for p in active_providers if p.name.startswith("gemini:") and _is_alive(p)), None)
+            groq_prov = next((p for p in active_providers if p.name.startswith("groq:") and _is_alive(p)), None)
+            mlx_prov = next((p for p in active_providers if p.name.startswith("mlx:") and _is_alive(p)), None)
+
+            def _best_from(items: list[tuple]) -> tuple:
+                return max(items, key=lambda x: (2 if x[3].overall == "pass" else (1 if x[3].overall == "uncertain" else 0), x[5].overall_score))
+
+            if mlx_prov is not None and (gemini_prov is not None or groq_prov is not None):
+                mlx_cands = [x for x in pool if x[2] == mlx_prov.name]
+                best_target = _best_from(mlx_cands) if mlx_cands else _best_from(pool)
+                if gemini_prov is not None:
+                    # Gemini reviews Local MLX (or non-Gemini best) for technical accuracy & coherence
+                    non_gem = [x for x in pool if x[2] != gemini_prov.name]
+                    critique_jobs.append((gemini_prov, _best_from(non_gem) if non_gem else best_target, "technical_coherence"))
+                if groq_prov is not None:
+                    # Groq critiques Local MLX / Gemini for grammatical construction & syntax
+                    non_groq = [x for x in pool if x[2] != groq_prov.name]
+                    critique_jobs.append((groq_prov, _best_from(non_groq) if non_groq else best_target, "grammar_syntax"))
+            elif gemini_prov is not None and groq_prov is not None:
+                gem_cands = [x for x in pool if x[2] == gemini_prov.name]
+                groq_cands = [x for x in pool if x[2] == groq_prov.name]
+                if groq_cands:
+                    critique_jobs.append((gemini_prov, _best_from(groq_cands), "technical_coherence"))
+                if gem_cands:
+                    critique_jobs.append((groq_prov, _best_from(gem_cands), "grammar_syntax"))
+            elif _is_alive(llm):
+                critique_jobs.append((llm, _best_from(pool), "full"))
 
             aggregated_fixes: list[str] = []
-            for critic_prov, target_item in critique_jobs:
+            for critic_prov, target_item, focus_role in critique_jobs:
                 if not _can_spend():
                     break
-                t_cid, t_text, t_prov_name, t_rep, _t_fac, _t_sc, t_ana = target_item
+                t_cid, t_text, t_prov_name, _t_rep, _t_fac, _t_sc, t_ana = target_item
                 c_sys, c_usr = build_v6_cross_critique_prompt(
                     original_text,
                     t_text,
@@ -419,6 +499,7 @@ def edit_paragraph_v6(
                     orig_graph,
                     orig_analysis,
                     t_ana,  # type: ignore[arg-type]
+                    focus=focus_role,
                 )
                 try:
                     raw_crit, spent_live = _call_provider_counted(
@@ -428,13 +509,10 @@ def edit_paragraph_v6(
                         temperature=0.15,
                         max_tokens=550,
                         json_mode=True,
-                        cache_salt=f"v6_crit_{cr_idx}_{t_cid}_{context_pack.pack_hash}",
+                        cache_salt=f"v61_crit_{cr_idx}_{focus_role}_{t_cid}_{context_pack.pack_hash}",
                     )
                 except QuotaExhaustedError:
-                    if critic_prov is llm:
-                        primary_exhausted = True
-                    else:
-                        secondary_exhausted = True
+                    exhausted_names.add(critic_prov.name)
                     continue
 
                 if spent_live:
@@ -448,6 +526,7 @@ def edit_paragraph_v6(
                     {
                         "round": cr_idx + 1,
                         "critic_provider": critic_prov.name,
+                        "critic_role": focus_role,
                         "reviewed_candidate": t_cid,
                         "reviewed_provider": t_prov_name,
                         "verdict": parsed.get("verdict", "unparsed"),
@@ -458,27 +537,27 @@ def edit_paragraph_v6(
                         "actionable_fixes": parsed.get("actionable_fixes", []),
                     }
                 )
-                for key in ("factual_changes", "omissions", "actionable_fixes"):
+                for key in ("factual_changes", "omissions", "grammar_weaknesses", "actionable_fixes"):
                     vals = parsed.get(key)
                     if isinstance(vals, list):
                         for item in vals[:2]:
                             if isinstance(item, str) and item.strip():
-                                aggregated_fixes.append(item.strip())
+                                aggregated_fixes.append(f"[{focus_role}] {item.strip()}")
 
             # Trigger targeted critique-driven revision round if substantive feedback exists and max_rounds permits
             if config.max_rounds > 0 and _can_spend():
-                # Choose highest-scoring candidate (preferring pass, then highest Q) as revision seed
                 seed = max(pool, key=lambda x: (2 if x[3].overall == "pass" else (1 if x[3].overall == "uncertain" else 0), x[5].overall_score))
-                seed_cid, seed_text, _seed_prov, seed_rep, seed_fac, seed_sc, seed_ana = seed
+                seed_cid, seed_text, _seed_prov, seed_rep, seed_fac, seed_sc, _seed_ana = seed
                 val_issues = list(seed_fac.failures[:3]) + list(seed_rep.uncertain_reasons[:2])
                 if not aggregated_fixes and not val_issues and seed_sc.total_defects == 0 and seed_rep.overall == "pass":
                     break
 
-                rev_providers: list[LLMProvider] = []
-                if not primary_exhausted:
-                    rev_providers.append(llm)
-                if has_secondary and not secondary_exhausted and config.max_rounds >= 2:
-                    rev_providers.append(secondary_llm)  # type: ignore[arg-type]
+                # Prefer cloud reviewers (Gemini -> Groq) then Local MLX for synthesis repair
+                rev_providers: list[LLMProvider] = [
+                    p for p in (gemini_prov, groq_prov, mlx_prov, llm) if p is not None and _is_alive(p)
+                ]
+                seen_rp: set[str] = set()
+                rev_providers = [p for p in rev_providers if not (p.name in seen_rp or seen_rp.add(p.name))]
 
                 prev_best_q = max((x[5].overall_score for x in pool if x[3].overall != "fail"), default=orig_v6.overall_score)
                 improved_in_round = False
@@ -506,13 +585,10 @@ def edit_paragraph_v6(
                             r_usr,
                             temperature=max(0.2, config.llm_temperature - 0.1),
                             max_tokens=1100,
-                            cache_salt=f"v6_rev_c{cr_idx}_r{r_i}_{seed_cid}_{context_pack.pack_hash}",
+                            cache_salt=f"v61_rev_c{cr_idx}_r{r_i}_{seed_cid}_{context_pack.pack_hash}",
                         )
                     except QuotaExhaustedError:
-                        if rev_prov is llm:
-                            primary_exhausted = True
-                        else:
-                            secondary_exhausted = True
+                        exhausted_names.add(rev_prov.name)
                         continue
 
                     if spent_live:
@@ -527,44 +603,14 @@ def edit_paragraph_v6(
                     r_clean = _clean_llm_output(raw_rev)
                     r_rest, _ = restore_protected_spans(r_clean, masked_obj)
                     r_rest = normalize_llm_typography_artifacts(r_rest, original_text)
-                    if not r_rest or _norm_dedup(r_rest) in seen_candidates:
-                        continue
-                    seen_candidates.add(_norm_dedup(r_rest))
-
-                    r_rep, r_fac = validate_propositions(
-                        original_text,
-                        r_rest,
-                        masked_obj,
-                        section_title,
-                        config,
-                        original_graph=orig_graph,
-                        raw_before_restore=r_clean,
-                    )
-                    r_ana = analyze_paragraph_multilevel(
-                        r_rest,
-                        section_title=section_title,
-                        config=config,
-                        doc_profile=doc_profile,
-                        original_text=original_text,
-                        block_type=block_type,
-                        include_predictability_diagnostic=True,
-                    )
-                    r_v6 = evaluate_v6_quality(
-                        original_text,
-                        r_rest,
-                        section_title,
-                        config,
-                        profile,
-                        doc_profile=doc_profile,
-                        orig_analysis=orig_analysis,
-                        cand_analysis=r_ana,
-                        block_type=block_type,
-                    )
                     prov_short = rev_prov.name.split(":", 1)[0]
                     r_cid = f"v6_crit_r{cr_idx + 1}_{r_i + 1}_{prov_short}"
-                    pool.append((r_cid, r_rest, rev_prov.name, r_rep, r_fac, r_v6, r_ana))
-                    if r_rep.overall != "fail" and r_v6.overall_score > prev_best_q + 0.01:
-                        improved_in_round = True
+                    prev_len = len(pool)
+                    _register_candidate(r_cid, r_rest, rev_prov.name, raw_before_restore=r_clean)
+                    if len(pool) > prev_len:
+                        added_rep, added_sc = pool[-1][3], pool[-1][5]
+                        if added_rep.overall != "fail" and added_sc.overall_score > prev_best_q + 0.01:
+                            improved_in_round = True
 
                 # Early stop on convergence if critique revision yielded no further editorial gain
                 if not improved_in_round:
@@ -582,6 +628,8 @@ def edit_paragraph_v6(
         orig_v6,
         eval_tuples,
         min_margin=config.min_v4_improvement_margin,
+        comprehensive_paraphrase=is_comp_para,
+        original_text=original_text,
     )
 
     rejected_count = 0
@@ -654,11 +702,22 @@ def edit_paragraph_v6(
         if lead:
             doc_opener_counts[lead] += 1
 
-    # Record complete V6 side-by-side diagnostics & sentence reconstruction summary in trace
+    # Record complete V6 / V6.1 side-by-side diagnostics & sentence reconstruction summary in trace
+    final_diag_v61 = (
+        orig_diag_v61
+        if final_text.strip() == original_text.strip()
+        else compute_linguistic_diagnostics(
+            final_text,
+            mlx_scorer=mlx_scorer if config.enable_experimental_signals else None,
+        )
+    )
     trace.extend(
         [
             {"stage": "v6_multilevel_after", "data": final_ana.to_dict()},  # type: ignore[union-attr]
             {"stage": "v6_quality_after", "data": final_v6.to_dict()},
+            {"stage": "v61_diagnostics_after", "data": final_diag_v61.to_dict()},
+            {"stage": "v61_sentence_groups", "data": sentence_group_traces},
+            {"stage": "v61_alternatives_count", "data": len(pool)},
             {
                 "stage": "v6_sentence_reconstruction",
                 "data": {

@@ -761,10 +761,16 @@ def analyze_paragraph_multilevel(
     seen_app: set[str] = set()
     ordered_approaches = [a for a in approaches if not (a in seen_app or seen_app.add(a))]
 
-    # Determine V6 plan level (honors conservative vs comprehensive vs structural mode!)
+    # Determine V6 plan level (honors conservative vs comprehensive vs structural vs comprehensive_paraphrase!)
     edit_mode = getattr(cfg, "edit_mode", "conservative")
-    if block_type in ("list_item", "caption", "table_cell") and total_defects == 0:
-        level: V6PlanLevel = "keep"
+    if edit_mode == "comprehensive_paraphrase":
+        # Dedicated comprehensive paraphrasing mode: NEVER skip eligible prose even when 0 grammar defects exist
+        if len(sents) >= 2:
+            level = "structural_reconstruct"
+        else:
+            level = "targeted_polish"
+    elif block_type in ("list_item", "caption", "table_cell") and total_defects == 0:
+        level = "keep"
     elif edit_mode == "structural":
         # Structural mode reconstructs whenever any real L1-L6 defect or multi-sentence flow opportunity exists
         if total_defects >= 2 or structural_defects >= 1 or (len(sents) >= 3 and len(weak_transitions) >= 1):

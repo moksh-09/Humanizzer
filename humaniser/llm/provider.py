@@ -1299,6 +1299,22 @@ def create_llm_provider(config: HumaniserConfig) -> LLMProvider:
             timeout=config.llm_timeout_seconds,
         )
 
+    if config.llm_backend == "mlx":
+        from humaniser.llm.mlx_provider import LocalMLXProvider
+
+        mlx_quota = QuotaTracker(
+            config.cache_dir,
+            rpm_limit=120,
+            rpd_limit=10000,
+            provider_key="mlx_local",
+        )
+        return LocalMLXProvider(
+            model=config.mlx_model,
+            adapter_path=config.mlx_adapter_path,
+            cache=cache,
+            quota=mlx_quota,
+        )
+
     if config.llm_backend == "ollama":
         return OllamaProvider(
             model=config.ollama_model,
@@ -1342,3 +1358,24 @@ def create_hybrid_providers(config: HumaniserConfig) -> tuple[LLMProvider, LLMPr
         timeout=config.llm_timeout_seconds,
     )
     return primary, secondary
+
+
+def create_tri_hybrid_providers(config: HumaniserConfig) -> tuple[LLMProvider, LLMProvider, LLMProvider]:
+    """Instantiate (LocalMLXProvider, GeminiProvider, GroqProvider) for V6.1 tri-model collaboration."""
+    from humaniser.llm.mlx_provider import LocalMLXProvider
+
+    cache = DiskResponseCache(config.cache_dir, enabled=config.enable_disk_cache)
+    mlx_quota = QuotaTracker(
+        config.cache_dir,
+        rpm_limit=120,
+        rpd_limit=10000,
+        provider_key="mlx_local",
+    )
+    local_mlx = LocalMLXProvider(
+        model=config.mlx_model,
+        adapter_path=config.mlx_adapter_path,
+        cache=cache,
+        quota=mlx_quota,
+    )
+    gemini, groq = create_hybrid_providers(config)
+    return local_mlx, gemini, groq

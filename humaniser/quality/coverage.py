@@ -188,9 +188,78 @@ def compute_document_coverage(
         sb = _sec_bucket(str(f.get("section_title", "")))
         sb["manual_review_items"] += 1
 
+    # Section 5 — Five-tier explicit reconstruction coverage counters
+    alt_gen_blocks = 0
+    alt_gen_words = 0
+    validated_clean_blocks = 0
+    validated_uncertain_blocks = 0
+    validated_words = 0
+    for b in model.blocks:
+        if not b.should_humanise:
+            continue
+        wc_b = len(b.text.split())
+        non_orig_entries = [
+            r for r in (b.revision_history or [])
+            if isinstance(r, dict) and r.get("candidate_id") != "r0_c0_original"
+        ]
+        if non_orig_entries:
+            alt_gen_blocks += 1
+            alt_gen_words += wc_b
+        is_mod = bool(b.humanised_text and b.humanised_text.strip() != b.text.strip())
+        if is_mod and b.quality_passed:
+            validated_words += wc_b
+            gate = (b.validation_report or {}).get("overall", "pass")
+            if gate == "uncertain" or b.approval_status == "needs_review":
+                validated_uncertain_blocks += 1
+            else:
+                validated_clean_blocks += 1
+
+    table_alt_items = sum(1 for f in t_findings if isinstance(f, dict) and f.get("kind") == "table_prose_alternative")
+    table_alt_words = sum(
+        int(f.get("word_count", 0)) for f in t_findings if isinstance(f, dict) and f.get("kind") == "table_prose_alternative"
+    )
+    validated_total_blocks = validated_clean_blocks + validated_uncertain_blocks
+
     total_words = max(analysed_words, 1)
     return {
         "summary": {
+            "v61_five_tier_coverage": {
+                "1_total_document_coverage": {
+                    "paragraphs": analysed_blocks,
+                    "tables": table_count,
+                    "words": analysed_words,
+                },
+                "2_eligible_prose_coverage": {
+                    "blocks": eligible_blocks,
+                    "words": eligible_words,
+                    "table_prose_alternatives_reviewed": table_alt_items,
+                    "pct_of_document_words": round(eligible_words / total_words * 100.0, 1),
+                },
+                "3_alternative_generation_coverage": {
+                    "blocks": alt_gen_blocks,
+                    "words": alt_gen_words,
+                    "table_prose_alternatives": table_alt_items,
+                    "pct_of_eligible_blocks": round(alt_gen_blocks / max(eligible_blocks, 1) * 100.0, 1),
+                    "pct_of_eligible_words": round(alt_gen_words / max(eligible_words, 1) * 100.0, 1),
+                },
+                "4_validated_reconstruction_coverage": {
+                    "blocks": validated_total_blocks,
+                    "clean_pass_blocks": validated_clean_blocks,
+                    "uncertain_review_blocks": validated_uncertain_blocks,
+                    "table_prose_validated": table_alt_items,
+                    "words": validated_words + table_alt_words,
+                    "pct_of_eligible_blocks": round(validated_total_blocks / max(eligible_blocks, 1) * 100.0, 1),
+                    "pct_of_eligible_words": round(validated_words / max(eligible_words, 1) * 100.0, 1),
+                },
+                "5_approved_replacement_coverage": {
+                    "approved_blocks": approved_blocks,
+                    "approved_words": approved_words,
+                    "exported_blocks": exported_blocks,
+                    "exported_words": exported_words,
+                    "pct_approved_of_eligible_blocks": round(approved_blocks / max(eligible_blocks, 1) * 100.0, 1),
+                    "pct_exported_of_eligible_words": round(exported_words / max(eligible_words, 1) * 100.0, 1),
+                },
+            },
             "content_analysed": {
                 "paragraphs": analysed_blocks,
                 "tables": table_count,

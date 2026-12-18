@@ -75,6 +75,19 @@ def write_v6_companion_reports(
                 f"- **Repeated explanation pairs (`>=55%` overlap):** `{len(doc_profile.repeated_explanation_pairs)}`",
             ]
         )
+    five_tier = ((model.document_coverage or {}).get("summary") or {}).get("v61_five_tier_coverage")
+    if isinstance(five_tier, dict):
+        ling_lines.extend(
+            [
+                "",
+                "## V6.1 Five-Tier Reconstruction Coverage",
+                f"- **1. Total Document Coverage:** `{five_tier['1_total_document_coverage']['paragraphs']}` paragraphs, `{five_tier['1_total_document_coverage']['tables']}` tables, `{five_tier['1_total_document_coverage']['words']}` words",
+                f"- **2. Eligible Prose Coverage:** `{five_tier['2_eligible_prose_coverage']['blocks']}` blocks (`{five_tier['2_eligible_prose_coverage']['words']}` words, `{five_tier['2_eligible_prose_coverage']['pct_of_document_words']}%` of document)",
+                f"- **3. Alternative-Generation Coverage:** `{five_tier['3_alternative_generation_coverage']['blocks']}` blocks (`{five_tier['3_alternative_generation_coverage']['pct_of_eligible_blocks']}%` of eligible) + `{five_tier['3_alternative_generation_coverage']['table_prose_alternatives']}` table prose alternatives",
+                f"- **4. Validated Reconstruction Coverage:** `{five_tier['4_validated_reconstruction_coverage']['blocks']}` blocks (`{five_tier['4_validated_reconstruction_coverage']['clean_pass_blocks']}` clean pass, `{five_tier['4_validated_reconstruction_coverage']['uncertain_review_blocks']}` review-flagged; `{five_tier['4_validated_reconstruction_coverage']['pct_of_eligible_blocks']}%` of eligible)",
+                f"- **5. Approved Replacement Coverage:** `{five_tier['5_approved_replacement_coverage']['approved_blocks']}` approved (`{five_tier['5_approved_replacement_coverage']['exported_blocks']}` exported to DOCX)",
+            ]
+        )
     ling_path.write_text("\n".join(ling_lines) + "\n", encoding="utf-8")
 
     # 2. Sentence Reconstruction Analysis

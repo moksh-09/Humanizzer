@@ -1,0 +1,213 @@
+{
+  "seed": 42,
+  "categories": {
+    "conversational_forum_reddit": {
+      "records": 120,
+      "path": "data/v6_training/corpus_by_category/conversational_forum_reddit.jsonl",
+      "sources": [
+        "stanfordnlp/SHP"
+      ],
+      "licenses": [
+        "Stanford Research / Pre-2022 Reddit Human Corpus (Register-Isolated)"
+      ],
+      "register_stats": {
+        "count": 120,
+        "sampled_words": 10442,
+        "mean_sentence_words": 16.68,
+        "sd_sentence_words": 11.32,
+        "mean_para_length_cv": 0.532,
+        "mean_opener_diversity": 0.976
+      }
+    },
+    "historical_academic": {
+      "records": 130,
+      "path": "data/v6_training/corpus_by_category/historical_academic.jsonl",
+      "sources": [
+        "wanyu/IteraTeR_human_doc"
+      ],
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "register_stats": {
+        "count": 130,
+        "sampled_words": 21037,
+        "mean_sentence_words": 23.3,
+        "sd_sentence_words": 9.81,
+        "mean_para_length_cv": 0.334,
+        "mean_opener_diversity": 0.993
+      }
+    },
+    "human_editorial_paraphrase_pairs": {
+      "records": 1079,
+      "path": "data/v6_training/corpus_by_category/human_editorial_paraphrase_pairs.jsonl",
+      "sources": [
+        "facebook/asset",
+        "google-research-datasets/paws",
+        "grammarly/coedit",
+        "wanyu/IteraTeR_human_doc",
+        "wanyu/IteraTeR_human_sent"
+      ],
+      "licenses": [
+        "Apache-2.0",
+        "CC-BY-SA-4.0",
+        "Google Research Free Use"
+      ],
+      "register_stats": {
+        "count": 1079,
+        "sampled_words": 13657,
+        "mean_sentence_words": 22.5,
+        "sd_sentence_words": 10.09,
+        "mean_para_length_cv": 0.29,
+        "mean_opener_diversity": 0.994
+      }
+    },
+    "human_gec_pairs": {
+      "records": 240,
+      "path": "data/v6_training/corpus_by_category/human_gec_pairs.jsonl",
+      "sources": [
+        "grammarly/coedit",
+        "jhu-clsp/jfleg"
+      ],
+      "licenses": [
+        "Apache-2.0",
+        "CC-BY-NC-SA-4.0"
+      ],
+      "register_stats": {
+        "count": 240,
+        "sampled_words": 4094,
+        "mean_sentence_words": 20.17,
+        "sd_sentence_words": 6.87,
+        "mean_para_length_cv": 0.457,
+        "mean_opener_diversity": 1.0
+      }
+    },
+    "professional_articles": {
+      "records": 220,
+      "path": "data/v6_training/corpus_by_category/professional_articles.jsonl",
+      "sources": [
+        "wanyu/IteraTeR_human_doc"
+      ],
+      "licenses": [
+        "Apache-2.0"
+      ],
+      "register_stats": {
+        "count": 220,
+        "sampled_words": 27395,
+        "mean_sentence_words": 21.01,
+        "sd_sentence_words": 10.79,
+        "mean_para_length_cv": 0.384,
+        "mean_opener_diversity": 0.97
+      }
+    },
+    "professional_engineering_docs": {
+      "records": 78,
+      "path": "data/v6_training/corpus_by_category/professional_engineering_docs.jsonl",
+      "sources": [
+        "ietf_rfc7231",
+        "ietf_rfc8259",
+        "python_pep0008",
+        "python_pep0484"
+      ],
+      "licenses": [
+        "CC0-1.0 Public Domain (PEP 484, 2014)",
+        "CC0-1.0 Public Domain (PEP 8, 2001)",
+        "IETF Trust Open Specification (RFC 7231, 2014)",
+        "IETF Trust Open Specification (RFC 8259, 2017)"
+      ],
+      "register_stats": {
+        "count": 78,
+        "sampled_words": 4252,
+        "mean_sentence_words": 19.69,
+        "sd_sentence_words": 10.67,
+        "mean_para_length_cv": 0.393,
+        "mean_opener_diversity": 0.988
+      }
+    },
+    "social_media_posts": {
+      "records": 120,
+      "path": "data/v6_training/corpus_by_category/social_media_posts.jsonl",
+      "sources": [
+        "cardiffnlp/tweet_eval"
+      ],
+      "licenses": [
+        "Academic Research Benchmark (Pre-2020, Register-Isolated)"
+      ],
+      "register_stats": {
+        "count": 120,
+        "sampled_words": 1982,
+        "mean_sentence_words": 9.35,
+        "sd_sentence_words": 6.48,
+        "mean_para_length_cv": 0.826,
+        "mean_opener_diversity": 0.996
+      }
+    },
+    "nasa_government_technical": {
+      "records": 68,
+      "path": "data/v6_training/corpus_by_category/nasa_government_technical.jsonl",
+      "sources": [
+        "NASA_NTRS_API"
+      ],
+      "licenses": [
+        "Public Domain (17 U.S.C. \u00a7 105)"
+      ],
+      "register_stats": {
+        "count": 68,
+        "sampled_words": 9095,
+        "mean_sentence_words": 24.71,
+        "sd_sentence_words": 10.6,
+        "mean_para_length_cv": 0.303,
+        "mean_opener_diversity": 0.963
+      }
+    }
+  },
+  "sft_splits": {
+    "train_rows": 707,
+    "valid_rows": 70,
+    "test_rows": 69,
+    "total_sft_rows": 846,
+    "unique_groups": 731,
+    "multi_sentence_group_rows": 213,
+    "sentence_count_changed_rows": 137,
+    "task_distribution": {
+      "contextual_multi_sentence_reconstruction": 174,
+      "human_editorial_coherence": 10,
+      "human_editorial_clarity": 79,
+      "human_editorial_fluency": 9,
+      "human_editorial_style": 2,
+      "editorial_simplification": 110,
+      "editorial_paraphrase": 140,
+      "structural_simplification_and_splitting": 100,
+      "syntactic_paraphrase_restructuring": 68,
+      "editorial_gec": 83,
+      "grammatical_fluency_correction": 71
+    },
+    "source_distribution": {
+      "wanyu/IteraTeR_human_doc": 174,
+      "wanyu/IteraTeR_human_sent": 100,
+      "grammarly/coedit": 333,
+      "facebook/asset": 100,
+      "google-research-datasets/paws": 68,
+      "jhu-clsp/jfleg": 71
+    },
+    "register_isolation_policy": "Conversational Reddit (stanfordnlp/SHP) and social media (cardiffnlp/tweet_eval) are stored in isolated register corpora for stylometric diagnostics ONLY and are excluded from formal academic/technical editorial SFT targets.",
+    "min_edit_ratio_filter": 0.25,
+    "detokenized_punctuation": true
+  },
+  "quality_and_safety_audit": {
+    "pii_redactions_applied": 8,
+    "benchmark_exclusion_hashes_checked": 249,
+    "benchmark_exclusion_ngram_sets_checked": 224,
+    "audit_counters": {
+      "filtered_trivial_or_unrelated": 634,
+      "filtered_number_mismatch": 121,
+      "filtered_extreme_length_drift": 30,
+      "filtered_noisy_or_length": 3245,
+      "dedup_corpus_removed": 239
+    }
+  },
+  "paths": {
+    "train_jsonl": "data/v6_training/mlx_sft/train.jsonl",
+    "valid_jsonl": "data/v6_training/mlx_sft/valid.jsonl",
+    "test_jsonl": "data/v6_training/mlx_sft/test.jsonl"
+  }
+}

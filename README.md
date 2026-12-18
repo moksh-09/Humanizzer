@@ -150,19 +150,29 @@ See `data/v5_audit/`, `data/v51_audit/`, and [`data/v51_audit/cli_and_usage_v51.
 
 ---
 
-## V6 Comprehensive Linguistic & Semantic Editing Engine (`--engine v6`, Branch: `v6-linguistic-engine`)
+## V6 / V6.1 Specialized Linguistic Reconstruction Engine (`--engine v6`, Branch: `v6-linguistic-engine`)
 
-Opt-in V6 upgrade (`--engine v6`, preserving `--engine v3 --backend gemini` default, `v3-baseline`, and `v5.1-baseline` tags; **`74/74` passing regression tests**):
-- **Phase 4 Multilevel Linguistic Analysis (`humaniser/linguistic/multilevel.py`):** 6-level (`L1` Words → `L6` Documents) diagnosis of register, nominalizations, clause depth, mismatched connectives (`Although...also`, spurious `, so `), bare demonstrative openers (`This gives...`), flat rhythm, and domain-general dynamic terminology variants.
-- **Phases 5 & 6 Structural Reconstruction & Gemini + Groq Cross-Model Critique (`reconstructor_v6.py`, `collaborative_v6.py`):** 5 editorial approaches (`A`–`E`), flexible sentence counts, Gemini↔Groq structured JSON critique rounds (`--critique-rounds`), and convergence early stopping.
-- **Phase 10 Strengthened Semantic Validation:** Coordinated future-plan scope propagation (`"plan to tune X and let users configure Y"` blocks implemented-fact hallucinations), passive `followed by`/`preceded by`/`caused by` directional claims, and zero-cumulative-drift `PASS`/`FAIL`/`UNCERTAIN` gates.
-- **Phases 11, 12 & 14:** 12-dimension quality ranking (`ranking_v6.py`, strictly zero detector or perplexity optimization), domain-general document-wide review (`document_review_v6.py`), and 4 companion reports (`linguistic_comparison`, `sentence_reconstruction`, `semantic_validation`, `api_resource_usage`).
+Opt-in V6.1 upgrade (`--engine v6`, preserving `--engine v3 --backend gemini` default, `v3-baseline`, and `v5.1-baseline` tags; **`79/79` passing regression tests**):
+- **Verified Human Corpus & Apple MLX QLoRA Fine-Tuning (`humaniser/training/`):** Acquires, PII-scrubs, deduplicates, and anti-leakage checks 8 separated register corpora (`IteraTeR`, `CoEdIT`, `ASSET`, `JFLEG`, `PAWS`, pre-2022 NASA NTRS Public Domain, IETF RFCs/Python PEPs, and register-isolated Reddit `SHP` / `tweet_eval`), training a real Apple M4 QLoRA adapter (`models/v6_mlx_adapter`, `Qwen2.5-3B-Instruct-4bit`, `rank=16`, `12` layers, `val_loss: 2.750 -> 0.803`, `test_loss: 0.729`, `100%` held-out number preservation).
+- **Contextual 2–3 Sentence-Group Reconstruction (`humaniser/engine/sentence_group_v6.py`):** Partitions multi-sentence paragraphs into cohesive 2–3 sentence semantic units (zero orphaned tails), reconstructs with flexible sentence counts/openings/lengths, and validates the complete stitched paragraph holistically.
+- **Dedicated Comprehensive Paraphrasing Mode (`--edit-mode comprehensive_paraphrase`):** Generates validated alternatives for every eligible body paragraph (even with 0 grammar defects), automatically covers prose bullet points, and generates read-only validated alternatives for prose-heavy table cells without mutating protected table XML — with explicit 5-tier coverage reporting.
+- **Tri-Model Collaboration (`--backend local_hybrid`):** Combines fine-tuned Local Apple MLX (`--backend mlx`), Gemini (`technical_coherence` audit), and Groq (`grammar_syntax` audit) under strict V6.1 factual safeguards (blocking adjacent/conjunction/parenthetical entity duplication, fabricated numbers, capability-to-mandatory escalation, and coordinated future-plan drift).
+- **Diagnostic Linguistic Analysis (`humaniser/linguistic/diagnostics_v6.py`):** 8-dimension diagnostic suite (sentence-length distributions, lexical/syntactic diversity, vocabulary complexity, opening repetition, clause distribution, rhythm, discourse coherence, plus optional informational-only local MLX perplexity).
 
 ```bash
-# Run V6 Collaborative Gemini + Groq Structural Reconstruction (mandatory human approval)
+# 1. Recommended V6.1 Hybrid Collaborative Mode (strongest defect reduction & quality)
 .venv/bin/python cli.py humanise "/path/to/report.docx" \
   --engine v6 --backend hybrid --edit-mode structural \
   --candidates 3 --critique-rounds 1 --max-rounds 1 --max-calls 120
+
+# 2. V6.1 Comprehensive Paraphrasing with Tri-Model Local MLX + Gemini + Groq (prose + bullets + table review)
+.venv/bin/python cli.py humanise "/path/to/report.docx" \
+  --engine v6 --backend local_hybrid --edit-mode comprehensive_paraphrase \
+  --candidates 3 --critique-rounds 1 --max-rounds 1 --max-calls 120
+
+# 3. Fully Offline Local Fine-Tuned Apple MLX Mode ($0.00, 0 cloud calls)
+.venv/bin/python cli.py humanise "/path/to/report.docx" \
+  --engine v6 --backend mlx --edit-mode comprehensive_paraphrase --candidates 2
 ```
 
-See `data/v6_research/` (Phases 1–3, 7–9 research & MLX QLoRA feasibility) and `data/v6_audit/` (4-arm comparative benchmark, CLI guide, and zero-leak blind UI `data/v6_audit/blind_eval_v6.html`).
+See `data/v6_training/` (dataset provenance & audit), `data/v6_research/` (Phases 1–3, 7–9 research), `data/v6_audit/` (V6.0 4-arm audit), and `data/v61_audit/` (V6.1 5-arm comparative report `v61_final_evaluation_report.md` and zero-leak blind UI `blind_eval_v61.html`).

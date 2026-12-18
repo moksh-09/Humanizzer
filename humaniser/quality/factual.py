@@ -247,10 +247,18 @@ def _check_epistemic_and_modality_shifts(
                 f"Introduced implemented/observed claim ({', '.join(sorted(new_impl))}) on a proposed/hypothetical source."
             )
 
-    # 4. Recommendation ("should/recommended") escalated to mandatory requirement ("must/shall")
+    # 4. Recommendation ("should/recommended") or optional capability ("can/is able to") escalated to mandatory requirement ("must/shall")
     if _RECOMMEND_RE.search(original) and not _RECOMMEND_RE.search(candidate) and cand_strict_mand > orig_strict_mand:
         issues.append(
             "Advisory recommendation ('should/recommended') escalated into mandatory requirement ('must/shall')."
+        )
+    elif (
+        re.search(r"\b(?:can|is\s+able\s+to|are\s+able\s+to|optionally)\b", original, re.IGNORECASE)
+        and cand_strict_mand > orig_strict_mand
+        and not re.search(r"\b(?:must|shall|required|mandatory|needs?\s+to|has\s+to|have\s+to)\b", original, re.IGNORECASE)
+    ):
+        issues.append(
+            "Capability/optional statement ('can/is able to') escalated into mandatory requirement ('must/shall')."
         )
 
     # 5. Possibility / epistemic uncertainty turned into categorical certainty
@@ -505,10 +513,15 @@ def validate_factual_consistency(
         for n, cnt in orig_nums.items()
         if cand_nums.get(n, 0) < cnt
     ]
+    # Also flag fabricated multi-digit / decimal / percentage quantities absent from original
+    for n, cnt in cand_nums.items():
+        if orig_nums.get(n, 0) == 0 and (len(n) >= 2 or "." in n or "%" in n):
+            # Ignore simple cardinal spelled-out conversions (e.g. 'ten' -> '10')
+            missing_numbers.append(f"fabricated numerical value '{n}' absent from original")
 
     changed_requirements = _check_changed_requirements(norm_orig, norm_cand)
     contradictions = _check_contradictions(
-        norm_orig, norm_cand, skip_temporal_antonyms=(config.engine == "v4")
+        norm_orig, norm_cand, skip_temporal_antonyms=(config.engine in ("v4", "v6"))
     )
     altered_certainty, cert_uncertain = _check_altered_certainty_and_limitations(
         norm_orig, norm_cand, section_title, config

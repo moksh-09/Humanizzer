@@ -57,7 +57,7 @@ def humanise(
     edit_mode: EditMode = typer.Option(
         "conservative",
         "--edit-mode",
-        help="Editing depth: conservative (defect-driven triage), comprehensive (evaluate eligible prose), or structural (V6 full multi-level reconstruction).",
+        help="Editing depth: conservative, comprehensive, structural (V6), or comprehensive_paraphrase (V6.1 full prose + bullets + table prose alternatives).",
     ),
     entity_mode: EntityProtectionMode = typer.Option(
         "category_aware",
@@ -78,12 +78,17 @@ def humanise(
     backend: LLMBackend = typer.Option(
         "gemini",
         "--backend",
-        help="LLM backend: gemini (default), groq, xai, hybrid (Gemini+Groq), ollama (local), or none (offline).",
+        help="LLM backend: gemini (default), groq, xai, hybrid (Gemini+Groq), mlx (local fine-tuned Apple MLX), local_hybrid (MLX+Gemini+Groq), ollama (local), or none (offline).",
     ),
     model: Optional[str] = typer.Option(
         None,
         "--model",
-        help="Model ID override (defaults: gemini-3.5-flash-lite, openai/gpt-oss-120b for groq, grok-4.7 for xai, gemma3:12b for ollama).",
+        help="Model ID override (defaults: gemini-3.5-flash-lite, openai/gpt-oss-120b for groq, grok-4.7 for xai, Qwen2.5-3B-Instruct-4bit for mlx, gemma3:12b for ollama).",
+    ),
+    mlx_adapter: Optional[Path] = typer.Option(
+        None,
+        "--mlx-adapter",
+        help="Path to fine-tuned Apple MLX LoRA adapter directory (default: models/v6_mlx_adapter).",
     ),
     candidates: int = typer.Option(
         2, "--candidates", min=1, max=6, help="Initial candidates / V6 approaches per paragraph (default: 2; up to 5 approaches in V6)."
@@ -180,8 +185,12 @@ def humanise(
             overrides["groq_model"] = model
         elif backend == "xai":
             overrides["xai_model"] = model
+        elif backend in ("mlx", "local_hybrid"):
+            overrides["mlx_model"] = model
         elif backend == "ollama":
             overrides["ollama_model"] = model
+    if mlx_adapter:
+        overrides["mlx_adapter_path"] = str(mlx_adapter)
 
     config = HumaniserConfig.from_preset(
         engine=engine,
@@ -193,7 +202,12 @@ def humanise(
     )
 
     pipeline = HumaniserPipeline(config)
-    llm_display = f"{pipeline.llm.name}+{pipeline.secondary_llm.name}" if pipeline.secondary_llm else pipeline.llm.name
+    prov_names = [pipeline.llm.name]
+    if pipeline.secondary_llm:
+        prov_names.append(pipeline.secondary_llm.name)
+    if pipeline.tertiary_llm:
+        prov_names.append(pipeline.tertiary_llm.name)
+    llm_display = "+".join(prov_names)
     console.print(
         f"[bold cyan]Document Humaniser ({config.engine.upper()})[/bold cyan] "
         f"| LLM: [green]{llm_display}[/green] "

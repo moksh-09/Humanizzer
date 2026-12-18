@@ -72,9 +72,16 @@ def build_v6_approach_prompt(
     )
     sc_rule = (
         "Flexible sentence count ENABLED: you may split multi-idea sentences or merge closely related short sentences "
-        "so the final sentence count naturally matches the ideas."
+        "so the final sentence count naturally matches the ideas, mixing concise direct sentences with richer explanatory ones."
         if analysis.plan.allow_sentence_count_change
         else "Keep sentence count near the original unless a clear split/merge measurably improves clarity."
+    )
+    comp_note = (
+        "\n9. COMPREHENSIVE PARAPHRASE MODE: Produce a genuinely fresh, faithful reconstruction even if the original "
+        "has zero grammar errors. Open the paragraph and sentences with varied, context-grounded structures "
+        "(avoiding repetitive subject-verb starts and generic transitions) and vary sentence lengths naturally."
+        if config.edit_mode == "comprehensive_paraphrase"
+        else ""
     )
 
     system = (
@@ -90,7 +97,7 @@ def build_v6_approach_prompt(
         f"5. {placeholder_note}\n"
         f"6. {sc_rule}\n"
         "7. Avoid AI clichés ('delve', 'pivotal', 'robust', 'seamlessly', 'it is important to note') and avoid thesaurus-swapping standard verbs for rare words.\n"
-        "8. Output ONLY the reconstructed paragraph text — zero commentary, zero markdown quotes or bullet framing."
+        f"8. Output ONLY the reconstructed paragraph text — zero commentary, zero markdown quotes or bullet framing.{comp_note}"
     )
 
     prop_lines = [
@@ -149,10 +156,28 @@ def build_v6_cross_critique_prompt(
     orig_graph: SemanticGraph,
     analysis_before: MultilevelAnalysis,
     analysis_after: MultilevelAnalysis,
+    *,
+    focus: str = "full",
 ) -> tuple[str, str]:
-    """Build structured JSON cross-model critique prompt (Phase 6: Gemini <-> Groq review)."""
+    """Build structured JSON cross-model critique prompt (supports Gemini technical/coherence & Groq grammar roles)."""
+    focus_directive = {
+        "technical_coherence": (
+            "SPECIALIZED AUDIT ROLE — TECHNICAL ACCURACY & DISCOURSE COHERENCE: "
+            "Focus strictly on factual/technical fidelity, causal/sequential direction, preserved qualifiers/limitations, "
+            "terminology precision, logical flow across sentence groups, and cross-sentence cohesion."
+        ),
+        "grammar_syntax": (
+            "SPECIALIZED AUDIT ROLE — GRAMMATICAL CONSTRUCTION, SYNTAX & CONCISENESS: "
+            "Focus strictly on subject-verb agreement, articles, prepositions, tense consistency, connective semantics, "
+            "clause boundaries, sentence-opening diversity, natural length rhythm, and removing unnecessary verbosity."
+        ),
+    }.get(
+        focus,
+        "Audit both factual/technical fidelity and grammatical/coherence quality against the original source.",
+    )
     system = (
         "You are an independent peer-review editor auditing a proposed paragraph revision against its original source.\n"
+        f"{focus_directive}\n"
         "Identify concrete defects ONLY — never invent issues where the revision is already accurate and clear.\n"
         "Respond with a SINGLE valid JSON object containing exactly these keys:\n"
         '  "factual_changes": [list of strings: any altered claims, reversed sequences, dropped limitations, or future-plans turned into implemented facts],\n'
