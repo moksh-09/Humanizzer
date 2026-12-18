@@ -24,7 +24,13 @@ from humaniser.protect.masker import mask_protected_spans, validate_protected_en
 from humaniser.protect.unicode_norm import normalize_for_validation, normalize_llm_typography_artifacts
 from humaniser.quality.factual import validate_factual_consistency
 from humaniser.quality.grammar import evaluate_grammar
-from humaniser.quality.matrix import candidate_beats_original, evaluate_stylistic_quality
+from humaniser.quality.matrix import (
+    candidate_beats_original,
+    evaluate_candidate_selection,
+    evaluate_stylistic_quality,
+)
+from humaniser.quality.proposition_validator import validate_propositions
+from humaniser.semantic.graph import build_semantic_graph, compare_semantic_graphs
 from humaniser.review.approval import apply_approval_manifest
 from humaniser.structure.models import ContextPack
 from humaniser.style.profile import StyleProfile
@@ -335,3 +341,183 @@ def test_v51_hybrid_gemini_groq_selection_quota_resilience_and_docx_safety(tmp_p
         doc_opener_counts=Counter(),
     )
     assert res_half.api_calls_used >= 1 and res_half.factual.passed
+
+
+# ---- 7. Bounded V5.1 Bug-Fix Pass (FinBotics_V51_review_manifest.json + Unseen Technical Prose) ----
+
+def test_v51_bugfix_p0106_passive_followed_by_sequence_and_true_reversals() -> None:
+    """Passive 'X followed by Y' extracts X->Y; faithful 'first X, then Y' passes; true reversals still FAIL."""
+    cfg = HumaniserConfig(engine="v4", edit_mode="conservative", use_nli=False, use_embeddings=False)
+
+    # Exact FinBotics p_0106 original vs faithful Groq paraphrase vs genuinely reversed candidates
+    p106_orig = (
+        "Our prototype shows that different invoice formats route through a shared workflow. "
+        "PDF.js extracts native text and coordinates directly from digital PDFs without invoking OCR. "
+        "When scanned bills or phone photos arrive, the image route executes quality checks followed by "
+        "OpenCV cleanup and PaddleOCR processing so their text boxes and confidence scores feed candidate "
+        "invoice fields onto the same review screen."
+    )
+    p106_groq_faithful = (
+        "Our prototype shows that different invoice formats route through a shared workflow. "
+        "PDF.js extracts native text and coordinates directly from digital PDFs without invoking OCR. "
+        "When scanned bills or phone photos arrive, the image route first performs quality checks, "
+        "then applies OpenCV cleanup and PaddleOCR processing; the resulting text boxes and confidence "
+        "scores populate candidate invoice fields on the same review screen."
+    )
+    p106_reversed_then = (
+        "Our prototype shows that different invoice formats route through a shared workflow. "
+        "PDF.js extracts native text and coordinates directly from digital PDFs without invoking OCR. "
+        "When scanned bills or phone photos arrive, the image route first applies OpenCV cleanup and "
+        "PaddleOCR processing, then executes quality checks so their text boxes and confidence scores "
+        "feed candidate invoice fields onto the same review screen."
+    )
+    p106_reversed_followed = (
+        "Our prototype shows that different invoice formats route through a shared workflow. "
+        "PDF.js extracts native text and coordinates directly from digital PDFs without invoking OCR. "
+        "When scanned bills or phone photos arrive, the image route executes OpenCV cleanup and "
+        "PaddleOCR processing followed by quality checks so their text boxes and confidence scores "
+        "feed candidate invoice fields onto the same review screen."
+    )
+
+    masked = mask_protected_spans(p106_orig)
+    g_orig = build_semantic_graph(p106_orig, section_title="6. Results", config=cfg)
+    assert any(
+        dc.rel_type == "sequence"
+        and "quality checks" in dc.source_span.lower()
+        and "opencv" in dc.target_span.lower()
+        for dc in g_orig.directed_claims
+    ), f"Expected quality checks -> OpenCV sequence, got {g_orig.directed_claims}"
+
+    rep_groq, _ = validate_propositions(p106_orig, p106_groq_faithful, masked, "6. Results", cfg, original_graph=g_orig)
+    assert rep_groq.overall == "pass", f"Faithful Groq sequence falsely rejected: {rep_groq.gates}"
+
+    for bad_label, bad_text in [("rev_then", p106_reversed_then), ("rev_followed", p106_reversed_followed)]:
+        rep_bad, fac_bad = validate_propositions(p106_orig, bad_text, masked, "6. Results", cfg, original_graph=g_orig)
+        assert rep_bad.overall == "fail", f"True sequence reversal ({bad_label}) escaped validation!"
+        assert any("reversed sequence" in f.lower() for f in fac_bad.failures)
+
+    # Unseen technical passages: passive 'followed by', 'preceded by', 'caused by', 'required by'
+    unseen_pairs = [
+        (
+            "When a telemetry packet arrives, the gateway executes CRC verification followed by AES-GCM decryption before archival.",
+            "When a telemetry packet arrives, the gateway first performs CRC verification, then runs AES-GCM decryption before archival.",
+            "When a telemetry packet arrives, the gateway first runs AES-GCM decryption, then performs CRC verification before archival.",
+        ),
+        (
+            "In the LLVM backend, register allocation is preceded by instruction selection during code generation.",
+            "In the LLVM backend, instruction selection occurs before register allocation during code generation.",
+            "In the LLVM backend, register allocation occurs before instruction selection during code generation.",
+        ),
+        (
+            "Kernel panic, triggered by memory exhaustion, halts the worker node.",
+            "Memory exhaustion triggers a kernel panic that halts the worker node.",
+            "Kernel panic triggers memory exhaustion on the worker node.",
+        ),
+    ]
+    for src, good, bad in unseen_pairs:
+        g_s = build_semantic_graph(src, section_title="3. Architecture", config=cfg)
+        d_good = compare_semantic_graphs(g_s, build_semantic_graph(good, section_title="3. Architecture", config=cfg))
+        d_bad = compare_semantic_graphs(g_s, build_semantic_graph(bad, section_title="3. Architecture", config=cfg))
+        assert not d_good.relation_flip_warnings, f"Valid unseen passive rewrite flagged: {d_good.relation_flip_warnings}"
+        assert d_bad.relation_flip_warnings, f"Reversed unseen passive relation escaped: {bad!r}"
+
+
+def test_v51_bugfix_p0106_possessive_voice_normalization_and_veto_reason_reporting() -> None:
+    """Possessive 'Our X -> The X' does not veto genuine clarity fixes, while agency drops & injections stay vetoed."""
+    cfg = HumaniserConfig(engine="v4", edit_mode="conservative", use_nli=False, use_embeddings=False)
+    prof = StyleProfile()
+
+    p106_orig = (
+        "Our prototype shows that different invoice formats route through a shared workflow. "
+        "PDF.js extracts native text and coordinates directly from digital PDFs without invoking OCR. "
+        "When scanned bills or phone photos arrive, the image route executes quality checks followed by "
+        "OpenCV cleanup and PaddleOCR processing so their text boxes and confidence scores feed candidate "
+        "invoice fields onto the same review screen."
+    )
+    p106_gem = (
+        "The prototype shows that different invoice formats route through a shared workflow. "
+        "PDF.js extracts native text and coordinates directly from digital PDFs without invoking OCR. "
+        "When scanned bills or phone photos arrive, the image route executes quality checks followed by "
+        "OpenCV cleanup and PaddleOCR processing. These steps allow text boxes and confidence scores to "
+        "feed candidate invoice fields onto the same review screen."
+    )
+    p106_cosmetic = p106_orig.replace("Our prototype", "The prototype")
+
+    q_o = evaluate_stylistic_quality(p106_orig, p106_orig, "6. Results", cfg, prof)
+    q_g = evaluate_stylistic_quality(p106_orig, p106_gem, "6. Results", cfg, prof)
+    q_c = evaluate_stylistic_quality(p106_orig, p106_cosmetic, "6. Results", cfg, prof)
+
+    ok_g, reason_g = evaluate_candidate_selection(q_o, q_g, min_margin=cfg.min_v4_improvement_margin)
+    assert ok_g is True, f"Expected p_0106 Gemini fix to beat original, vetoed by: {reason_g}"
+    assert q_g.author_intent_preservation == pytest.approx(0.95, abs=0.01)
+
+    ok_c, _ = evaluate_candidate_selection(q_o, q_c, min_margin=cfg.min_v4_improvement_margin)
+    assert ok_c is False, "Cosmetic-only 'Our -> The' edit must NOT be accepted!"
+
+    # Explicit 1st-person subject agency drop ("We plan..." -> "The system...") MUST remain hard-vetoed with clear reason!
+    p121_orig = (
+        "We also plan to tune confidence thresholds and let users configure validation rules, "
+        "so we intend to add proper login security."
+    )
+    p121_agency_drop = (
+        "The system lets users configure validation rules. Plans also include tuning confidence thresholds "
+        "and adding proper login security."
+    )
+    q121_o = evaluate_stylistic_quality(p121_orig, p121_orig, "8. Conclusion", cfg, prof)
+    q121_c = evaluate_stylistic_quality(p121_orig, p121_agency_drop, "8. Conclusion", cfg, prof)
+    ok_drop, why_drop = evaluate_candidate_selection(q121_o, q121_c, min_margin=cfg.min_v4_improvement_margin)
+    assert ok_drop is False and "author_intent_preservation_drop" in why_drop
+
+    # Unprompted 1st-person injection ("The scheduler..." -> "We designed the scheduler...") MUST remain hard-vetoed!
+    unseen_3p = (
+        "The distributed scheduler partitions incoming telemetry queues across regional brokers so consumer lag stays bounded "
+        "during peak ingestion bursts across multiple availability zones and failover scenarios."
+    )
+    unseen_1p_injected = (
+        "We designed the distributed scheduler to partition incoming telemetry queues across regional brokers. "
+        "This design keeps consumer lag bounded during peak ingestion bursts across availability zones and failovers."
+    )
+    qu_o = evaluate_stylistic_quality(unseen_3p, unseen_3p, "3. Design", cfg, prof)
+    qu_c = evaluate_stylistic_quality(unseen_3p, unseen_1p_injected, "3. Design", cfg, prof)
+    ok_inj, why_inj = evaluate_candidate_selection(qu_o, qu_c, min_margin=cfg.min_v4_improvement_margin)
+    assert ok_inj is False and "author_intent_preservation_drop" in why_inj
+
+
+def test_v51_bugfix_p0121_coord_premodifier_agreement_and_unseen_technical_passages() -> None:
+    """Coordinated pre-modifiers ('regional-language and handwriting support are') are valid; true SVA defects still fail."""
+    # Valid coordinated pre-modifier constructions (FinBotics p_0121 + unseen technical prose)
+    valid_coord_premod = [
+        "On the recognition side, regional-language and handwriting support are not in place yet.",
+        "On the recognition side, regional-language and handwriting support is not in place yet.",
+        "Hardware and software verification are required before flight readiness review.",
+        "Input, schema, and output validation are executed on every RPC boundary.",
+        "Static and dynamic analysis are combined in the CI pipeline to bound latency.",
+    ]
+    for sent in valid_coord_premod:
+        g = evaluate_grammar(sent, allow_contractions=False)
+        assert g.issue_count == 0, f"False positive grammar issue on {sent!r}: {g.issues}"
+        assert g.score == 0.96
+
+    # Genuine subject-verb disagreement MUST STILL BE CAUGHT!
+    invalid_sva = [
+        "The system support are not in place yet.",
+        "This neural classifier are sensitive to lighting artifacts.",
+        "Regional-language support and handwriting support is not in place yet.",
+        "Static analysis and dynamic profiling is required before release.",
+        "The telemetry buffer and audit log is flushed every 10 seconds.",
+    ]
+    for sent in invalid_sva:
+        g = evaluate_grammar(sent, allow_contractions=False)
+        rules = [i.rule_id for i in g.issues]
+        assert "subject_verb_agreement" in rules, f"Missed genuine SVA defect on {sent!r}: {rules}"
+
+    # Verify full p_0121 triages cleanly to 'keep' (no spurious grammar call spent!)
+    cfg = HumaniserConfig(engine="v4", edit_mode="conservative", use_nli=False, use_embeddings=False)
+    p121 = (
+        "Broader testing will require a larger collection of real invoices gathered with consent, while table parsing "
+        "for difficult multi-line bills needs further work. On the recognition side, regional-language and handwriting "
+        "support are not in place yet. We also plan to tune confidence thresholds and let users configure validation "
+        "rules, so we intend to add proper login security. Direct XML import testing inside TallyPrime remains to be done as well."
+    )
+    plan, q = triage_paragraph(p121, section_title="8. Conclusion & Future Scope", config=cfg, profile=StyleProfile())
+    assert q.grammar_issue_count == 0 and plan.level == "keep" and plan.call_budget == 0
