@@ -1,29 +1,24 @@
-# Document Humaniser (`V3` Default + `V4.3.3` Hierarchical Semantic Editing Engine)
+# Document Humaniser (`V6.1` Latest on `main` | `V6.0`, `V5.1.1`, `V4.3.3`, `V3` Preserved)
 
-A DOCX-native academic and technical editorial revision engine built on **Gemini 3.5 Flash-Lite** (with local **Ollama** fallback), **deterministic + NLI factual safeguards**, **category-aware entity protection**, **XML-safe DOCX write-back**, and mandatory **human-in-the-loop approval**.
+A DOCX-native academic and technical linguistic reconstruction engine combining a **locally fine-tuned Apple MLX QLoRA model**, **Gemini 3.5 Flash-Lite**, **Groq (`openai/gpt-oss-120b`)**, **Ollama** offline fallback, **hierarchical `L1`–`L6` semantic & NLI safeguards**, **category-aware entity protection**, **XML-safe DOCX write-back**, and mandatory **human-in-the-loop approval**.
 
-Zero paid third-party detector APIs, zero mandatory reference documents (`NoProfile` default), and strict isolation between writing revision and any optional detector research.
-
----
-
-## Key Capabilities (`V4.3.3`)
-
-- **Reference-Independent Operation (`NoProfile` default):** Works on unseen academic, engineering, biomedical, policy, and business `.docx` documents without mandatory style profiles or reference files.
-- **Two Editing Depths (`--engine v4`):**
-  - `--edit-mode conservative` *(default)*: Defect-driven adaptive triage retains already-clean paragraphs with **0 API calls** (`0.0%` unnecessary control edits in benchmark evaluation).
-  - `--edit-mode comprehensive`: Evaluates all eligible prose for substantive clarity, coherence, and conciseness while keeping the unchanged original as Candidate 0.
-- **Hierarchical Semantic Validation:**
-  - Scope-aware spaCy dependency decomposition (`without`, `neither/nor`, `not...or`, `not...but`, `must`/`may`, `only if`, `unless`, `until`, `except`, quantifiers).
-  - Category-aware protected entities (`STRICT` for numbers/citations/units/endpoints/schema keys; `SEMANTIC` for software/libraries/domain terms; `FLEXIBLE` for ordinary prose).
-  - Local DeBERTa-v3 NLI (`cross-encoder/nli-deberta-v3-xsmall`) + local embeddings (`all-MiniLM-L6-v2`) with three-valued gates (`PASS` / `FAIL` / `UNCERTAIN`) and confidence-aware uncertainty diagnostics.
-  - Plain-text DOCX markup & voice guards (blocks newly introduced `$...$`/`**...**`/`` `...` `` delimiters and unprompted first-person `we`/`our` drift on third-person sources).
-- **Document Integrity & Academic Transparency:**
-  - Preserves original `.docx` untouched; XML-safe write-back preserves tables, hyperlinks, numbering, fields, images, headings, citations, and formatting.
-  - Optional bullet/list editing (`--humanise-list-items`, off by default), read-only table advisories, complete coverage accounting, and institutional AI-assistance disclosure export (`cli.py disclosure`).
+Zero paid third-party detector APIs, zero mandatory reference documents (`NoProfile` default), strict isolation between editorial quality and any optional detector research, and reproducible baselines across every release.
 
 ---
 
-## Installation
+## Release Baselines & Branches (Newest First)
+
+| Version | Branch | Git Tag | Tests | Highlights |
+| :--- | :--- | :--- | :---: | :--- |
+| **V6.1 (Latest)** | **`main`**, `v6-specialized-mlx` | `v6.1-baseline` | `79 / 79` | Local Apple MLX QLoRA fine-tuning (`Qwen2.5-3B-Instruct-4bit`), 8-register human dataset, 2–3 sentence-group reconstruction, `comprehensive_paraphrase` mode (body + bullets + read-only table prose), 5-tier coverage, tri-model `local_hybrid`, 5-arm eval |
+| **V6.0** | `v6-linguistic-engine`, `archive/v6.0-baseline` | `v6.0-baseline` | `74 / 74` | 6-level (`L1`–`L6`) linguistic analyzer, 5-approach structural reconstruction, Gemini↔Groq JSON critique loop, coordinated future-plan scope propagation, 12-dim quality ranking, 4 companion reports |
+| **V5.1.1** | `v5-multi-provider-exp`, `archive/v5.1-baseline` | `v5.1-baseline` | `69 / 69` | Context-sensitive spaCy grammar evaluator, epistemic/modality safeguards, Groq Unicode normalization, 9-dim quality matrix, hybrid Gemini+Groq, passive-sequence & possessive-voice fixes |
+| **V4.3.3** | *(merged into `v5-multi-provider-exp` / `main`)* | — | `52 / 52` | Scope-aware proposition decomposition, DeBERTa-v3 NLI three-valued gates (`PASS`/`FAIL`/`UNCERTAIN`), `conservative` vs `comprehensive` modes, optional list editing, coverage & disclosure exports |
+| **V3 (CLI Default)** | `archive/v3-baseline` | `v3-baseline` | — | Frozen V3 baseline (`--engine v3 --backend gemini` retained as conservative CLI default until multi-reviewer blind human ratings confirm promotion) |
+
+---
+
+## Installation & Setup
 
 ```bash
 python3 -m venv .venv
@@ -31,148 +26,147 @@ python3 -m venv .venv
 .venv/bin/python -m spacy download en_core_web_sm
 ```
 
-Configure your Gemini API key in `.env` (or export it in your shell):
+Configure API keys in `.env` (or export them in your shell):
 
 ```bash
 cp .env.example .env
-# Set GEMINI_API_KEY=your_key_here inside .env
+# Set GEMINI_API_KEY=... and optionally GROQ_API_KEY=... inside .env
 ```
 
-*(Alternatively, run fully offline with `--backend ollama`.)*
+*(For 100% offline local runs with `$0.00` cloud usage, use `--backend mlx` on Apple Silicon or `--backend ollama`.)*
 
 ---
 
-## CLI Usage
+## V6.1 — Specialized Linguistic Reconstruction Engine (Latest — `main` / `v6.1-baseline`)
 
-### 1. Inspect document coverage & protected sections (0 API calls)
+Opt-in via `--engine v6` (`79/79` passing regression tests; preserves `--engine v3 --backend gemini` conservative CLI default).
+
+### Key Capabilities
+- **Verified 8-Register Human Dataset & Anti-Leakage Pipeline (`humaniser/training/dataset_pipeline.py`):** Acquires, PII-scrubs, deduplicates, and verifies provenance across 8 separated register corpora (`historical_academic`, `nasa_government_technical`, `professional_engineering_docs`, `professional_articles`, `human_gec_pairs`, `human_editorial_paraphrase_pairs`, plus register-isolated `conversational_forum_reddit` and `social_media_posts`), with **`0` train/eval overlap** verified across `1,412` training signatures.
+- **Local Apple MLX QLoRA Fine-Tuning (`humaniser/training/train_mlx.py`, `models/v6_mlx_adapter/`):** Trains `mlx-community/Qwen2.5-3B-Instruct-4bit` (`rank=16`, `scale=32.0`, `dropout=0.05`, `12` layers, `9.978M` trainable params = `0.323%`, `mask_prompt=True`, `grad_checkpoint=True`) on `707/70/69` isolated anti-copy-bias human rewrite splits (`val_loss: 2.750 -> 0.803`, held-out `test_loss: 0.729`, `test_ppl: 2.074`; held-out number preservation `91.7% -> 100.0%`, sentence-length `CV: 0.232 -> 0.312`).
+- **Contextual 2–3 Sentence-Group Reconstruction (`humaniser/engine/sentence_group_v6.py`):** Partitions multi-sentence paragraphs into cohesive 2–3 sentence semantic units (zero orphaned tails on `>= 4` sentences), reconstructs with flexible sentence counts/openings/lengths, stitches the paragraph, and validates the complete paragraph holistically.
+- **Dedicated Comprehensive Paraphrasing Mode (`--edit-mode comprehensive_paraphrase`):** Generates faithful alternatives for every eligible paragraph (including 0-defect prose), automatically covers prose bullet items while preserving list hierarchy, creates read-only validated alternatives for prose-heavy table cells without touching table XML, and reports all **5 coverage tiers** (`total`, `eligible`, `alternative_generation`, `validated_reconstruction`, `approved_replacement`).
+- **Tri-Model Collaboration (`--backend local_hybrid`):** Combines fine-tuned Local Apple MLX (`--backend mlx`), Gemini (`technical_coherence` audit), and Groq (`grammar_syntax` audit) under strengthened factual safeguards (blocking conjunction/parenthetical entity duplication, fabricated numbers, capability-to-mandatory escalation, and coordinated future-plan drift).
+- **8-Dimension Diagnostic Linguistics (`humaniser/linguistic/diagnostics_v6.py`):** Reports sentence-length distribution, lexical/syntactic diversity, vocabulary complexity, opening repetition, clause distribution, paragraph rhythm, discourse coherence, and optional informational-only local MLX perplexity (`0.0` weight in ranking/gates).
+
+### V6.1 CLI Commands
+
 ```bash
+# 1. Inspect document coverage & protected sections (0 API calls)
 .venv/bin/python cli.py inspect "/path/to/report.docx"
-```
 
-### 2. Run editorial revision (produces Review Manifest JSON + Interactive HTML Report; original untouched)
-```bash
-# Recommended V4.3.3 conservative mode (NoProfile default)
+# 2. Recommended V6.1 Hybrid Collaborative Mode (strongest defect reduction & quality)
 .venv/bin/python cli.py humanise "/path/to/report.docx" \
-  --engine v4 \
-  --edit-mode conservative \
-  --max-calls 80
+  --engine v6 --backend hybrid --edit-mode structural \
+  --candidates 3 --critique-rounds 1 --max-rounds 1 --max-calls 120
 
-# Optional flags:
-#   --edit-mode comprehensive      Evaluate all eligible prose (still keeps original as Candidate 0)
-#   --humanise-list-items          Also revise qualifying bullet/numbered list items (off by default)
-#   --style-profile profile.json   Apply an optional author writing-style profile
-#   --entity-mode strict           Enforce strict exact-count matching for all protected entities
-#   --backend ollama               Use local Ollama fallback instead of Gemini
-#   --engine v3                    Use legacy V3 stable default engine
+# 3. V6.1 Comprehensive Paraphrasing with Tri-Model Local MLX + Gemini + Groq (body + bullets + table prose review)
+.venv/bin/python cli.py humanise "/path/to/report.docx" \
+  --engine v6 --backend local_hybrid --edit-mode comprehensive_paraphrase \
+  --candidates 3 --critique-rounds 1 --max-rounds 1 --max-calls 120
+
+# 4. Fully Offline Local Fine-Tuned Apple MLX Mode ($0.00, 0 cloud calls)
+.venv/bin/python cli.py humanise "/path/to/report.docx" \
+  --engine v6 --backend mlx --edit-mode comprehensive_paraphrase --candidates 2
 ```
 
-### 3. Review, approve, and export final `.docx`
+### Review, Approve, Export & Disclosure (All Versions)
 
-**Option A — Interactive terminal approval & immediate export:**
 ```bash
+# Option A — Interactive terminal approval & immediate export
 .venv/bin/python cli.py approve "/path/to/report_humanised_review_manifest.json" \
   -o "/path/to/report_Final.docx"
-```
 
-**Option B — Browser HTML review + CLI apply:**
-1. Open the generated `*_approval.html` in any browser, inspect diffs / semantic propositions / uncertainty flags, approve or reject each paragraph, and click **Export Decisions JSON**.
-2. Apply only your approved revisions into a new `.docx`:
-```bash
+# Option B — Browser HTML review (*_approval.html -> Export Decisions JSON) + CLI apply
 .venv/bin/python cli.py apply "/path/to/report_humanised_review_manifest.json" \
   --decisions "/path/to/decisions.json" \
   -o "/path/to/report_Final.docx"
-```
 
-### 4. Export transparent AI-assistance disclosure (JSON + Markdown)
-```bash
+# Export transparent AI-assistance disclosure (JSON + Markdown)
 .venv/bin/python cli.py disclosure "/path/to/report_humanised_review_manifest.json"
-```
 
-### 5. Optional: Extract an author style profile from your own prior writing
-```bash
+# Optional: Extract an author style profile from your own prior writing
 .venv/bin/python cli.py profile "/path/to/your_prior_report.docx" -o data/my_style_profile.json
 ```
 
----
-
-## Verification & Release Benchmarks (`V4.3.3`)
-
-```bash
-# Run full regression & architectural isolation suite (66 passed: 60 V3/V4.3.3/V5 + 6 V5.1 tests)
-.venv/bin/pytest -v
-
-# Run 24-case scope propagation & semantic alignment benchmark
-PYTHONPATH=. .venv/bin/python eval/scope_alignment_benchmark.py
-
-# Run 76-case held-out fault-injection benchmark (Split A 52 + Split B 24)
-PYTHONPATH=. .venv/bin/python eval/heldout_fault_benchmark.py
-```
-
-Measured `V4.3.3` release verification highlights (full reports in `data/release_v432/`):
-- **Regression tests:** `52 / 52` passed at `V4.3.3` freeze (`66 / 66` on `v5-multi-provider-exp`).
-- **Offline validator benchmarks (`n = 120` across Splits A/B/C + Scope-24):** `100.0%` hard fault recall (`78/78`), `0.0%` factual escape rate, `2.38%` false-rejection rate (`1/42`).
-- **Comparative evaluation vs Direct Gemini (`20`-block pre-registered sample across 4 unseen documents + separate FinBotics regression, `62/100` total calls):**
-  - Unseen factual gate failures in output: **`0.0%` (`V4.3.3`) vs `43.8%` (`Direct Gemini`)** (`0.0%` vs `75.0%` on FinBotics).
-  - Unnecessary edits on clean controls: **`0.0%` (`V4.3.3`) vs `100.0%` (`Direct Gemini`)**.
-  - Numbers/citations lost: **`0` / `0`**; DOCX XML integrity errors: **`0`** across all exported documents.
-- **Documented limitation:** Single-reviewer blind evaluation (`n = 40` on `V4.3.2`) achieved `44.4%` (`4/9`) decisive candidate preference on `obvious_defect_proposed` items (`dQ` correlation `r = +0.0373`), below the `80%` release target. `--engine v3` remains the CLI default until multi-reviewer blind preference evaluation confirms `>= 80%` preference.
+### V6.1 Five-Arm Evaluation Summary (`data/v61_audit/`)
+- **Arm C (`V6 Hybrid`: Gemini + Groq w/ V6.1 specialized critiques):** `3/6` unseen proposed (`2` Clean PASS), `2/2` FinBotics (`1` Clean PASS), grammar issues `2 -> 1`, L1–L6 defects `13 -> 6` (`-53.8%`), mean V6 quality `0.895 -> 0.917`, `0` factual fails, `0/0` numbers/citations lost.
+- **Arm E (`Local MLX + Gemini + Groq`, `comprehensive_paraphrase`):** `6/6` unseen alternatives generated (`2/6` Clean PASS), `2/2` FinBotics (`1` Clean PASS), `100%` DOCX alternative-generation coverage (body + bullets + read-only table prose), `0` factual fails, **`0` DOCX integrity errors**.
+- **Arm D (`Local MLX` QLoRA alone, `0` cloud calls):** `2/6` unseen proposed (`0` factual fails; outperforms untuned local `gemma3:4b` at `0/6` unseen, while trailing cloud collaboration on complex academic constraints).
+- Full reports & blind UI: `data/v61_audit/v61_final_evaluation_report.md`, `data/v61_audit/blind_eval_v61.html`, and `data/v6_training/dataset_audit_report.md`.
 
 ---
 
-## V5 / V5.1 Editorial Intelligence & Multi-Provider Backends (`v5-multi-provider-exp`)
+## V6.0 — Multilevel Linguistic & Structural Engine (`v6.0-baseline`)
 
-Default behavior (`--engine v3`, `--backend gemini`, `gemini-3.5-flash-lite`, `NoProfile`, mandatory human approval) is **unchanged**. Experimental V5.1 additions on `v5-multi-provider-exp` include:
-- Context-sensitive syntactic grammar evaluation (`humaniser/quality/grammar.py`: `0/80` false positives on V4.3.2 blind-eval texts; caught `V5-02`/`V5-08` and `MIT p_0028` / `H-04`).
-- Strengthened epistemic/modality preservation (`humaniser/quality/factual.py`: blocks `intent_to_assertion`, `conditional_to_mandatory`, `proposed_to_implemented`, `recommendation_to_mandatory`, `possibility_to_certainty`).
-- Targeted Unicode normalization (`humaniser/protect/unicode_norm.py`: resolves Groq `U+202F`/`U+2011` artifacts without converting math symbols or accents).
-- Rebuilt 9-dimension editorial quality matrix (`humaniser/quality/matrix.py`) with original-baseline protection and verified grammar-fix acceptance.
-- Optional OpenAI-compatible backends (`--backend groq`, `--backend xai`) and dual-provider `--backend hybrid` + `--difficult-review` via zero extra dependencies (`httpx`) and per-provider token/retry telemetry.
+Preserved on `v6-linguistic-engine` and `archive/v6.0-baseline` (`74/74` passing regression tests):
+- **Phase 4 Multilevel Linguistic Analysis (`humaniser/linguistic/multilevel.py`):** Six-level (`L1` Words -> `L6` Documents) diagnosis of register, nominalizations, clause depth, mismatched connectives (`Although...also`, spurious `, so `), bare demonstrative openers (`This gives...`), flat rhythm, and domain-general terminology variants.
+- **Phases 5 & 6 Structural Reconstruction & Cross-Model Critique (`reconstructor_v6.py`, `collaborative_v6.py`):** Five editorial approaches (`A`–`E`), flexible sentence counts, Gemini↔Groq structured JSON critique rounds (`--critique-rounds`), and convergence early stopping.
+- **Phase 10 Semantic Validation Upgrades:** Coordinated future-plan scope propagation (`"plan to tune X and let users configure Y"` blocks implemented-fact hallucinations) and passive `followed by`/`preceded by`/`caused by` directional claims.
+- **Phases 11, 12 & 14:** 12-dimension quality ranking (`ranking_v6.py`), domain-general document-wide review (`document_review_v6.py`), and 4 companion reports (`linguistic_comparison`, `sentence_reconstruction`, `semantic_validation`, `api_resource_usage`).
+- Research & 4-arm evaluation artifacts: `data/v6_research/`, `data/v6_audit/model_comparison_and_final_report_v6.md`, `data/v6_audit/cli_and_usage_v6.md`, and `data/v6_audit/blind_eval_v6.html`.
+
+---
+
+## V5 / V5.1.1 — Editorial Intelligence & Multi-Provider Backends (`v5.1-baseline`)
+
+Preserved on `v5-multi-provider-exp` and `archive/v5.1-baseline` (`69/69` passing regression tests):
+- Context-sensitive syntactic grammar evaluation (`humaniser/quality/grammar.py`: `0/80` false positives on V4.3.2 blind-eval texts; caught `V5-02`/`V5-08`, `MIT p_0028` / `H-04`, and coordinated pre-modifier SVA in `p_0121`).
+- Epistemic/modality preservation (`humaniser/quality/factual.py`: blocks `intent_to_assertion`, `conditional_to_mandatory`, `proposed_to_implemented`, `recommendation_to_mandatory`, `possibility_to_certainty`).
+- Targeted Unicode normalization (`humaniser/protect/unicode_norm.py`: resolves Groq `U+202F`/`U+2011` artifacts without altering math symbols or accents).
+- Rebuilt 9-dimension editorial quality matrix (`humaniser/quality/matrix.py`) with original-baseline protection, verified grammar-fix acceptance, and `p_0106` possessive-voice / passive-sequence fixes.
+- Optional OpenAI-compatible backends (`--backend groq`, `--backend xai`) and dual-provider `--backend hybrid` + `--difficult-review`.
 
 ```bash
 # Safely detect GEMINI_API_KEY / GROQ_API_KEY / XAI_API_KEY presence (values are never printed)
-.venv/bin/python cli.py check-provider --backend groq
 .venv/bin/python cli.py check-provider --backend groq --live
 
-# Optional Groq Cloud run (free tier: conservative 4-8 RPM / 100 RPD pacing)
+# Optional Groq Cloud run (free tier pacing)
 .venv/bin/python cli.py humanise "/path/to/report.docx" \
   --engine v4 --backend groq --model openai/gpt-oss-120b --rpm-limit 4 --rpd-limit 90 --max-calls 40
 
 # Optional Hybrid Gemini + Groq run with difficult-passage review
 .venv/bin/python cli.py humanise "/path/to/report.docx" \
   --engine v4 --backend hybrid --edit-mode comprehensive --difficult-review --max-calls 40
-
-# Optional xAI Grok run (prepaid/promotional credits; no permanent free tier)
-.venv/bin/python cli.py humanise "/path/to/report.docx" \
-  --engine v4 --backend xai --model grok-4.7 --max-calls 40
 ```
 
-See `data/v5_audit/`, `data/v51_audit/`, and [`data/v51_audit/cli_and_usage_v51.md`](data/v51_audit/cli_and_usage_v51.md) for V5/V5.1 audit reports, held-out benchmark results (`51/55` calls, `$0.00`), the blinded review UI (`data/v51_audit/blind_eval_v51_heldout.html`), and release recommendation.
+See `data/v5_audit/`, `data/v51_audit/`, and [`data/v51_audit/cli_and_usage_v51.md`](data/v51_audit/cli_and_usage_v51.md) for V5/V5.1 benchmarks and blinded review UI (`data/v51_audit/blind_eval_v51_heldout.html`).
 
 ---
 
-## V6 / V6.1 Specialized Linguistic Reconstruction Engine (`--engine v6`, Branch: `v6-linguistic-engine`)
+## V4.3.3 — Hierarchical Semantic Editing Engine
 
-Opt-in V6.1 upgrade (`--engine v6`, preserving `--engine v3 --backend gemini` default, `v3-baseline`, and `v5.1-baseline` tags; **`79/79` passing regression tests**):
-- **Verified Human Corpus & Apple MLX QLoRA Fine-Tuning (`humaniser/training/`):** Acquires, PII-scrubs, deduplicates, and anti-leakage checks 8 separated register corpora (`IteraTeR`, `CoEdIT`, `ASSET`, `JFLEG`, `PAWS`, pre-2022 NASA NTRS Public Domain, IETF RFCs/Python PEPs, and register-isolated Reddit `SHP` / `tweet_eval`), training a real Apple M4 QLoRA adapter (`models/v6_mlx_adapter`, `Qwen2.5-3B-Instruct-4bit`, `rank=16`, `12` layers, `val_loss: 2.750 -> 0.803`, `test_loss: 0.729`, `100%` held-out number preservation).
-- **Contextual 2–3 Sentence-Group Reconstruction (`humaniser/engine/sentence_group_v6.py`):** Partitions multi-sentence paragraphs into cohesive 2–3 sentence semantic units (zero orphaned tails), reconstructs with flexible sentence counts/openings/lengths, and validates the complete stitched paragraph holistically.
-- **Dedicated Comprehensive Paraphrasing Mode (`--edit-mode comprehensive_paraphrase`):** Generates validated alternatives for every eligible body paragraph (even with 0 grammar defects), automatically covers prose bullet points, and generates read-only validated alternatives for prose-heavy table cells without mutating protected table XML — with explicit 5-tier coverage reporting.
-- **Tri-Model Collaboration (`--backend local_hybrid`):** Combines fine-tuned Local Apple MLX (`--backend mlx`), Gemini (`technical_coherence` audit), and Groq (`grammar_syntax` audit) under strict V6.1 factual safeguards (blocking adjacent/conjunction/parenthetical entity duplication, fabricated numbers, capability-to-mandatory escalation, and coordinated future-plan drift).
-- **Diagnostic Linguistic Analysis (`humaniser/linguistic/diagnostics_v6.py`):** 8-dimension diagnostic suite (sentence-length distributions, lexical/syntactic diversity, vocabulary complexity, opening repetition, clause distribution, rhythm, discourse coherence, plus optional informational-only local MLX perplexity).
+Accessible via `--engine v4` (`52/52` tests at V4.3.3 freeze):
+- **Reference-Independent Operation (`NoProfile` default)** with `--edit-mode conservative` *(0 API calls on clean paragraphs; `0.0%` unnecessary control edits)* and `--edit-mode comprehensive`.
+- **Hierarchical Semantic Validation:** Scope-aware spaCy dependency decomposition (`without`, `neither/nor`, `not...or`, `not...but`, `must`/`may`, `only if`, `unless`, `until`, `except`, quantifiers), category-aware protected entities (`STRICT`/`SEMANTIC`/`FLEXIBLE`), local DeBERTa-v3 NLI (`cross-encoder/nli-deberta-v3-xsmall`) + MiniLM embeddings with `PASS`/`FAIL`/`UNCERTAIN` gates, and DOCX plain-text markup & third-person voice guards.
+- **V4.3.3 Comparative Highlights (`data/release_v432/`):** `0.0%` unseen factual gate failures vs `43.8%` Direct Gemini; `0.0%` unnecessary clean-control edits vs `100.0%` Direct Gemini; `0` numbers/citations lost; `0` DOCX integrity errors.
 
 ```bash
-# 1. Recommended V6.1 Hybrid Collaborative Mode (strongest defect reduction & quality)
 .venv/bin/python cli.py humanise "/path/to/report.docx" \
-  --engine v6 --backend hybrid --edit-mode structural \
-  --candidates 3 --critique-rounds 1 --max-rounds 1 --max-calls 120
-
-# 2. V6.1 Comprehensive Paraphrasing with Tri-Model Local MLX + Gemini + Groq (prose + bullets + table review)
-.venv/bin/python cli.py humanise "/path/to/report.docx" \
-  --engine v6 --backend local_hybrid --edit-mode comprehensive_paraphrase \
-  --candidates 3 --critique-rounds 1 --max-rounds 1 --max-calls 120
-
-# 3. Fully Offline Local Fine-Tuned Apple MLX Mode ($0.00, 0 cloud calls)
-.venv/bin/python cli.py humanise "/path/to/report.docx" \
-  --engine v6 --backend mlx --edit-mode comprehensive_paraphrase --candidates 2
+  --engine v4 --edit-mode conservative --max-calls 80
 ```
 
-See `data/v6_training/` (dataset provenance & audit), `data/v6_research/` (Phases 1–3, 7–9 research), `data/v6_audit/` (V6.0 4-arm audit), and `data/v61_audit/` (V6.1 5-arm comparative report `v61_final_evaluation_report.md` and zero-leak blind UI `blind_eval_v61.html`).
+---
+
+## V3 — Frozen Conservative Default Baseline (`v3-baseline`)
+
+Preserved on `archive/v3-baseline` (tag `v3-baseline`) and retained as the conservative CLI default (`--engine v3 --backend gemini`) until multi-reviewer blind human preference ratings confirm promoting a newer engine to default.
+
+```bash
+.venv/bin/python cli.py humanise "/path/to/report.docx" --engine v3 --backend gemini
+```
+
+---
+
+## Verification & Automated Test Suites
+
+```bash
+# Run full regression & architectural isolation suite (79 passed: V3/V4/V5/V5.1/V6.0/V6.1)
+.venv/bin/pytest -v
+
+# Run 24-case scope propagation & semantic alignment benchmark (24/24, 100% recall, 0% FRR)
+PYTHONPATH=. .venv/bin/python eval/scope_alignment_benchmark.py
+
+# Run 76-case held-out fault-injection benchmark (Split A 36/36 + Split B Zero-Touch 18/18, 0% FRR)
+PYTHONPATH=. .venv/bin/python eval/heldout_fault_benchmark.py
+```
