@@ -162,13 +162,13 @@ def _check_contradictions(
 
 _INTENT_FRAME_RE = re.compile(
     r"\b(?:is|are|was|were)\s+(?:intended|designed|meant|expected|planned|supposed|proposed)\s+to\b|"
-    r"\b(?:aims?|seeks?|attempts?|tries?)\s+to\b|"
+    r"\b(?:aims?|seeks?|attempts?|tries?|plans?|intends?|proposes?)\s+to\b|"
     r"\b(?:intended|designed|meant)\s+(?:as|for)\b",
     re.IGNORECASE,
 )
 _PURPOSE_CUE_RE = re.compile(
-    r"\b(?:intended|designed|meant|planned|supposed|proposed|aims?|seeks?|attempts?|tries?|"
-    r"goal|purpose|objective|designed\s+for|intended\s+for|for\s+the\s+purpose\s+of)\b|"
+    r"\b(?:intended|designed|meant|planned|supposed|proposed|aims?|seeks?|attempts?|tries?|plans?|intends?|"
+    r"goal|purpose|objective|designed\s+for|intended\s+for|for\s+the\s+purpose\s+of|future\s+work)\b|"
     r"\bexpected\s+to\b",
     re.IGNORECASE,
 )

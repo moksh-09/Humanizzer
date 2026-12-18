@@ -1,0 +1,78 @@
+{
+  "created_utc": "2026-12-18T10:43:42.874856+00:00",
+  "items": [
+    {
+      "item_id": "U6-01",
+      "split": "unseen",
+      "mapping": {
+        "Option A": "original"
+      }
+    },
+    {
+      "item_id": "U6-02",
+      "split": "unseen",
+      "mapping": {
+        "Option A": "original",
+        "Option B": "arm2_v6_structural_gemini"
+      }
+    },
+    {
+      "item_id": "U6-03",
+      "split": "unseen",
+      "mapping": {
+        "Option A": "arm3_v6_collaborative_hybrid",
+        "Option B": "arm1_v51_baseline_gemini",
+        "Option C": "original"
+      }
+    },
+    {
+      "item_id": "U6-04",
+      "split": "unseen",
+      "mapping": {
+        "Option A": "original"
+      }
+    },
+    {
+      "item_id": "U6-05",
+      "split": "unseen",
+      "mapping": {
+        "Option A": "arm2_v6_structural_gemini",
+        "Option B": "original",
+        "Option C": "arm1_v51_baseline_gemini"
+      }
+    },
+    {
+      "item_id": "U6-06",
+      "split": "unseen",
+      "mapping": {
+        "Option A": "original"
+      }
+    },
+    {
+      "item_id": "FB-p0081",
+      "split": "finbotics_regression",
+      "mapping": {
+        "Option A": "original",
+        "Option B": "arm3_v6_collaborative_hybrid"
+      }
+    },
+    {
+      "item_id": "FB-p0106",
+      "split": "finbotics_regression",
+      "mapping": {
+        "Option A": "original",
+        "Option B": "arm2_v6_structural_gemini",
+        "Option C": "arm1_v51_baseline_gemini"
+      }
+    },
+    {
+      "item_id": "FB-p0121",
+      "split": "finbotics_regression",
+      "mapping": {
+        "Option A": "arm3_v6_collaborative_hybrid",
+        "Option B": "original",
+        "Option C": "arm4_v6_local_ollama"
+      }
+    }
+  ]
+}

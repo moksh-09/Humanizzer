@@ -146,4 +146,23 @@ Default behavior (`--engine v3`, `--backend gemini`, `gemini-3.5-flash-lite`, `N
   --engine v4 --backend xai --model grok-4.7 --max-calls 40
 ```
 
-See `data/v5_audit/`, `data/v51_audit/`, and [`data/v51_audit/cli_and_usage_v51.md`](data/v51_audit/cli_and_usage_v51.md) for all audit reports, held-out benchmark results (`51/55` calls, `$0.00`), the blinded review UI (`data/v51_audit/blind_eval_v51_heldout.html`), and the honest release decision (`data/v51_audit/final_release_recommendation_v51.md`).
+See `data/v5_audit/`, `data/v51_audit/`, and [`data/v51_audit/cli_and_usage_v51.md`](data/v51_audit/cli_and_usage_v51.md) for V5/V5.1 audit reports, held-out benchmark results (`51/55` calls, `$0.00`), the blinded review UI (`data/v51_audit/blind_eval_v51_heldout.html`), and release recommendation.
+
+---
+
+## V6 Comprehensive Linguistic & Semantic Editing Engine (`--engine v6`, Branch: `v6-linguistic-engine`)
+
+Opt-in V6 upgrade (`--engine v6`, preserving `--engine v3 --backend gemini` default, `v3-baseline`, and `v5.1-baseline` tags; **`74/74` passing regression tests**):
+- **Phase 4 Multilevel Linguistic Analysis (`humaniser/linguistic/multilevel.py`):** 6-level (`L1` Words → `L6` Documents) diagnosis of register, nominalizations, clause depth, mismatched connectives (`Although...also`, spurious `, so `), bare demonstrative openers (`This gives...`), flat rhythm, and domain-general dynamic terminology variants.
+- **Phases 5 & 6 Structural Reconstruction & Gemini + Groq Cross-Model Critique (`reconstructor_v6.py`, `collaborative_v6.py`):** 5 editorial approaches (`A`–`E`), flexible sentence counts, Gemini↔Groq structured JSON critique rounds (`--critique-rounds`), and convergence early stopping.
+- **Phase 10 Strengthened Semantic Validation:** Coordinated future-plan scope propagation (`"plan to tune X and let users configure Y"` blocks implemented-fact hallucinations), passive `followed by`/`preceded by`/`caused by` directional claims, and zero-cumulative-drift `PASS`/`FAIL`/`UNCERTAIN` gates.
+- **Phases 11, 12 & 14:** 12-dimension quality ranking (`ranking_v6.py`, strictly zero detector or perplexity optimization), domain-general document-wide review (`document_review_v6.py`), and 4 companion reports (`linguistic_comparison`, `sentence_reconstruction`, `semantic_validation`, `api_resource_usage`).
+
+```bash
+# Run V6 Collaborative Gemini + Groq Structural Reconstruction (mandatory human approval)
+.venv/bin/python cli.py humanise "/path/to/report.docx" \
+  --engine v6 --backend hybrid --edit-mode structural \
+  --candidates 3 --critique-rounds 1 --max-rounds 1 --max-calls 120
+```
+
+See `data/v6_research/` (Phases 1–3, 7–9 research & MLX QLoRA feasibility) and `data/v6_audit/` (4-arm comparative benchmark, CLI guide, and zero-leak blind UI `data/v6_audit/blind_eval_v6.html`).

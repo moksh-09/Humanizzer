@@ -10,12 +10,14 @@ DomainTone = Literal["academic", "technical", "business", "general"]
 WriteBackMode = Literal["replace", "insert_after", "review", "append"]
 Intensity = Literal["light", "medium", "strong"]
 LLMBackend = Literal["gemini", "groq", "xai", "hybrid", "ollama", "none"]
-EngineVersion = Literal["v3", "v4"]
+EngineVersion = Literal["v3", "v4", "v6"]
 EntityProtectionMode = Literal["category_aware", "strict"]
-EditMode = Literal["conservative", "comprehensive"]
+EditMode = Literal["conservative", "comprehensive", "structural"]
 
 ENGINE_VERSION_V3 = "3.0.0"
 ENGINE_VERSION_V4 = "4.3.3"
+ENGINE_VERSION_V6 = "6.0.0"
+PROMPT_VERSION_V6 = "v6.0"
 PROMPT_VERSION_V4 = "v4.3.3"
 PROMPT_VERSION_V3 = "v3.0"
 
@@ -86,6 +88,10 @@ class HumaniserConfig(BaseModel):
     enable_llm_summaries: bool = False
     enable_llm_decomposition: bool = False
     enable_difficult_passage_review: bool = False
+
+    # V6 multilevel reconstruction & cross-model critique settings
+    v6_critique_rounds: int = 1
+    v6_generate_companion_reports: bool = True
 
     # V4 NLI & adaptive triage settings
     edit_mode: EditMode = "conservative"

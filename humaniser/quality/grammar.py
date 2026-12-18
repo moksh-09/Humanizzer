@@ -40,7 +40,8 @@ _PREMASK_RE = re.compile(
     r"|\[\[P\d{3}\]\]"
     r"|\[\d+(?:\s*[-–,]\s*\d+)*\]"
     r"|\((?:[A-Z][A-Za-z\-]+(?:\s+(?:et\s+al\.|&\s+[A-Z][A-Za-z\-]+|and\s+[A-Z][A-Za-z\-]+))?,?\s*\d{4}[a-z]?(?:;\s*)?)+\)"
-    r"|[A-Za-z0-9_]+\.[A-Za-z0-9_.]+"
+    r"|\b(?:[A-Z]\.){2,}"
+    r"|[A-Za-z0-9_]+\.(?:js|ts|py|xml|json|csv|pdf|docx|xlsx|html|css|sql|yaml|yml|md|io|ai|org|com|edu|gov|net|\d+[A-Za-z0-9_.]*)\b"
 )
 
 _DUP_WORD_RE = re.compile(r"\b([A-Za-z]{2,})\s+\1\b", re.IGNORECASE)
@@ -169,8 +170,8 @@ def _replace_technical_spans_with_tokens(sent: str) -> str:
 
 def _check_indefinite_articles(sent: str, sent_idx: int) -> list[GrammarIssue]:
     issues: list[GrammarIssue] = []
-    # Match word boundary 'a' or 'an' followed by next word token
-    for m in re.finditer(r"\b(a|an)\s+([A-Za-z][A-Za-z0-9\-]*)\b", sent):
+    # Match word boundary 'a' or 'an' followed by dotted initialism (e.g. 'U.S.') or next word token
+    for m in re.finditer(r"\b(a|an)\s+((?:[A-Za-z]\.){2,}|[A-Za-z][A-Za-z0-9\-]*)(?=\s|$|[,.;:!?)\]])", sent):
         art = m.group(1)
         nxt = m.group(2)
         nxt_low = nxt.lower()
@@ -185,8 +186,8 @@ def _check_indefinite_articles(sent: str, sent_idx: int) -> list[GrammarIssue]:
         if nxt_low in ("the", "a", "an", "and", "or", "to", "of", "in", "on", "for"):
             continue
 
-        # Acronym handling: all caps >= 2 letters (ignoring optional trailing 's' / digits like F1)
-        core_acr = nxt.rstrip("s")
+        # Acronym / dotted-initialism handling: all caps >= 2 letters (e.g. 'URL', 'XML', 'U.S.', 'U.K.')
+        core_acr = nxt.replace(".", "").rstrip("s")
         is_acronym = len(core_acr) >= 2 and core_acr.replace("-", "").isupper()
         if is_acronym:
             if core_acr in _FLEXIBLE_ACRONYMS_SAFE:
@@ -270,18 +271,7 @@ def _is_plural_coord_subject(subj) -> bool:
                         cc.lower_ == "and" for cc in pobj.children if cc.dep_ == "cc"
                     ):
                         return True
-        # Also check conj directly on direct pobj of 'of'-child (e.g. "Development of machine and balance sheet are")
-        return any(
-            c.dep_ == "prep"
-            and c.lower_ == "of"
-            and any(
-                pobj.dep_ == "pobj"
-                and any(gc.dep_ == "conj" for gc in pobj.children)
-                and any(cc.lower_ == "and" for cc in pobj.children if cc.dep_ == "cc")
-                for pobj in c.children
-            )
-            for c in subj.children
-        )
+        return False
     if "and" not in ccs:
         return False
     # Exclude "the X and Y" sharing a single determiner without a determiner/modifier on Y
@@ -402,8 +392,35 @@ def _check_spacy_sentence_grammar(sent: str, sent_idx: int, *, block_type: str =
         subj = subjs[0]
         subj_low = subj.lower_
 
-        # Skip expletives, relative pronouns, clausal heads (how/what X behaves...), capitalized entities/systems
-        if subj.pos_ == "PRON" and subj_low in ("who", "which", "that", "there", "it", "you", "i", "we", "they"):
+        # Skip relative/expletive pronouns, but explicitly catch clear personal-pronoun SVA defects ('They is', 'it are')
+        if subj.pos_ == "PRON":
+            if subj_low in ("they", "we", "you") and agreement_verb.lower_ in ("is", "was", "has", "does"):
+                issues.append(
+                    GrammarIssue(
+                        rule_id="subject_verb_agreement",
+                        category="agreement",
+                        sentence_idx=sent_idx,
+                        span=f"{subj.text} {agreement_verb.text}",
+                        message=f"Subject-verb disagreement in S{sent_idx + 1}: plural pronoun '{subj.text}' paired with singular '{agreement_verb.text}'.",
+                        severity="major",
+                    )
+                )
+            elif subj_low in ("it", "he", "she") and agreement_verb.lower_ in ("are", "were", "have", "do"):
+                # Allow subjunctive "if it were" / "as though it were"
+                is_subjunctive_were = agreement_verb.lower_ == "were" and any(
+                    t.lower_ in ("if", "whether", "though", "wish") for t in doc[max(0, subj.i - 4) : subj.i]
+                )
+                if not is_subjunctive_were:
+                    issues.append(
+                        GrammarIssue(
+                            rule_id="subject_verb_agreement",
+                            category="agreement",
+                            sentence_idx=sent_idx,
+                            span=f"{subj.text} {agreement_verb.text}",
+                            message=f"Subject-verb disagreement in S{sent_idx + 1}: singular pronoun '{subj.text}' paired with plural '{agreement_verb.text}'.",
+                            severity="major",
+                        )
+                    )
             continue
         if any(c.lower_ in ("how", "what", "whether", "why") for c in subj.children):
             continue
@@ -441,7 +458,20 @@ def _check_spacy_sentence_grammar(sent: str, sent_idx: int, *, block_type: str =
                 continue
             if _has_coord_premodifier(subj):
                 continue
-            if any(c.dep_ == "prep" and c.lower_ == "of" and any(gc.tag_ == "NNS" for gc in c.children) for c in subj.children):
+            if any(
+                c.dep_ == "prep"
+                and c.lower_ == "of"
+                and any(
+                    gc.tag_ == "NNS"
+                    or (
+                        gc.dep_ == "pobj"
+                        and any(ggc.dep_ == "conj" for ggc in gc.children)
+                        and any(cc.lower_ == "and" for cc in gc.children if cc.dep_ == "cc")
+                    )
+                    for gc in c.children
+                )
+                for c in subj.children
+            ):
                 continue
             if agreement_verb.lower_ == "were" and any(c.lower_ in ("if", "whether", "though") for c in clause_head.children if tok.dep_ in ("aux", "auxpass")) or (agreement_verb.lower_ == "were" and any(c.lower_ in ("if", "whether", "though") for c in agreement_verb.children)):
                 continue

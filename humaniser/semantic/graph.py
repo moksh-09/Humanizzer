@@ -219,7 +219,20 @@ def _extract_directed_claims(propositions: list) -> list[DirectedClaim]:
             if len(lhs.split()) < 1 or len(rhs_core.split()) < 1:
                 continue
             src_span, dst_span = (lhs, rhs_core) if direction == "lhs_to_rhs" else (rhs_core, lhs)
-            negated = bool(neg_tok) or bool(_NEG_IN_SPAN_RE.search(cue)) or bool(p.negated)
+            # Scope negation strictly to the relation predicate/object itself (avoid bleeding a trailing 'without ...' adjunct into 'followed by')
+            negated = (
+                bool(neg_tok)
+                or bool(_NEG_IN_SPAN_RE.search(cue))
+                or bool(
+                    re.search(
+                        r"\b(?:does|do|did|is|are|was|were|will|would|could|should|may|might)\s+not\b|"
+                        r"\b(?:never|cannot|can't|neither|no|none)\b",
+                        lhs,
+                        re.IGNORECASE,
+                    )
+                )
+                or bool(re.match(r"^(?:no|none|zero|neither)\b", rhs_core, re.IGNORECASE))
+            )
             exclusive = bool(re.search(r"\b(only|solely|exclusively|strictly)\b", clean, re.IGNORECASE))
             key = (rel_type, src_span.lower()[:40], dst_span.lower()[:40])
             if key not in seen:
@@ -583,6 +596,57 @@ def compare_semantic_graphs(
         relation_flips.append(
             "Narrowed negation scope across coordinated clauses: an originally negated predicate became affirmative."
         )
+
+    # 4e. Coordinated prospective/future-plan scope preservation ("plan to tune X and let users configure Y" -> "The system lets users configure Y")
+    _prosp_cue_re = re.compile(
+        r"\b(?:plan(?:s|ned|ning)?|intend(?:s|ed)?|aim(?:s|ed)?|propos(?:e|es|ed)|expect(?:s|ed)?|"
+        r"will\s+\w+|would\s+\w+|future|remains?\s+to\s+be|not\s+in\s+place|yet|next\s+version)\b",
+        re.IGNORECASE,
+    )
+    orig_prosp_props = [
+        p
+        for p in orig_props
+        if p.modality == "future_work"
+        or any(s.startswith("prospective:") for s in p.scope_operators)
+        or bool(_prosp_cue_re.search(p.text))
+    ]
+    cand_prosp_props = [
+        p
+        for p in cand_props
+        if p.modality == "future_work"
+        or any(s.startswith("prospective:") for s in p.scope_operators)
+        or bool(_prosp_cue_re.search(p.text))
+    ]
+    cand_asserted_facts = [
+        p
+        for p in cand_props
+        if p.modality == "fact"
+        and not any(s.startswith("prospective:") for s in p.scope_operators)
+        and not _prosp_cue_re.search(p.text)
+    ]
+    for op in orig_prosp_props:
+        op_stems = _content_stems(op.text) - {"plan", "plann", "inten", "futur", "work", "remai", "also", "still"}
+        if len(op_stems) < 2:
+            continue
+        # Check if candidate still preserves this action inside a prospective/future proposition
+        kept_prospective = any(
+            len(op_stems & _content_stems(cp.text)) / len(op_stems) >= 0.45
+            for cp in cand_prosp_props
+        )
+        if kept_prospective:
+            continue
+        # Check if candidate converted this planned action into an asserted present-tense fact!
+        for cp in cand_asserted_facts:
+            cp_stems = _content_stems(cp.text)
+            if not cp_stems:
+                continue
+            ov = len(op_stems & cp_stems) / len(op_stems)
+            if ov >= 0.50:
+                relation_flips.append(
+                    f"Converted planned/future action into implemented present fact: "
+                    f"original '{op.text[:65]}' became asserted '{cp.text[:65]}'."
+                )
+                break
 
     return GraphDiff(
         missing_relations=missing_rels,

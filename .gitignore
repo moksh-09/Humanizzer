@@ -8,6 +8,8 @@
 data/v5_audit/.v5_bench_cache/
 data/v51_audit/.v51_bench_cache/
 data/v51_audit/.v51_docx_verify/
+data/v6_audit/.v6_bench_cache/
+data/v6_audit/.v6_docx_verify/
 *.sqlite3
 .pytest_cache/
 __pycache__/

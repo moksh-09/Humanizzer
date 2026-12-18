@@ -16,6 +16,7 @@ _CI_ABBREV_PATTERNS = [
     r"\bcf\.",
     r"\bvs\.",
     r"\bapprox\.",
+    r"\bca\.",
 ]
 # Capitalized titles, corporate & structural abbreviations (strictly case-sensitive so "45 ms." != "Ms.")
 _CS_ABBREV_PATTERNS = [
@@ -27,6 +28,12 @@ _CS_ABBREV_PATTERNS = [
     r"\bCh\.",
     r"\bVol\.",
     r"\bNo\.",
+    r"\bRef\.",
+    r"\bRefs\.",
+    r"\bApp\.",
+    r"\bEd\.",
+    r"\bEds\.",
+    r"\bVer\.",
     r"\bDr\.",
     r"\bProf\.",
     r"\bMr\.",
@@ -43,6 +50,7 @@ _CS_ABBREV_PATTERNS = [
     r"\bGov\.",
     r"\bSen\.",
     r"\bRep\.",
+    r"\bU\.S\.A\.",
     r"\bU\.S\.",
     r"\bU\.K\.",
     r"\bPh\.D\.",
@@ -63,10 +71,10 @@ _CI_ABBREV_RE = re.compile("|".join(_CI_ABBREV_PATTERNS), re.IGNORECASE)
 _CS_ABBREV_RE = re.compile("|".join(_CS_ABBREV_PATTERNS))
 # Ensure measurement units at sentence end ("45 ms. Future work...") always split cleanly
 _UNIT_SENT_BOUNDARY_RE = re.compile(
-    r"(\b\d+(?:\.\d+)?\s*(?:ms|s|kg|mg|g|km|m|cm|mm|Hz|kHz|MHz|GHz|GB|MB|TB|GWh|MWh|kWh|dpi|px|rpm|USD|EUR|INR)\.)\s+(?=[A-Z])"
+    r"(\b\d+(?:\.\d+)?\s*(?:ns|μs|us|ms|sec|hr|s|kg|mg|g|km|m|cm|mm|Hz|kHz|MHz|GHz|GB|MB|TB|GWh|MWh|kWh|Mbps|Gbps|fps|dB|W|dpi|px|rpm|USD|EUR|INR)\.)\s+(?=[A-Z])"
 )
 _DOT_SENTINEL = "\u2024"  # One dot leader, restored after tokenization
-_WORD_RE = re.compile(r"\[\[P\d{3}\]\]|[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*")
+_WORD_RE = re.compile(r"\[\[P\d{3}\]\]|\d+(?:\.\d+)+|[A-Za-z0-9]+(?:[.'’-][A-Za-z0-9]+)*")
 
 
 def shield_abbreviations(text: str) -> str:

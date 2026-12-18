@@ -1,0 +1,22 @@
+# Context7-verified mlx-lm QLoRA config for Apple M4 (16 GB unified memory)
+# Run only after verifying >= 30 GiB free SSD space and >= 500 verified human revision pairs (e.g. Apache-2.0 IteraTeR).
+model: "mlx-community/Qwen2.5-3B-Instruct-4bit"
+train: true
+fine_tune_type: "lora"
+data: "/Users/mokshmathukia/new_ai_humaniser/data/v6_research/mlx_sft_preview"
+batch_size: 1
+grad_accumulation_steps: 4
+num_layers: 8
+lora_parameters:
+  rank: 8
+  scale: 20.0
+  dropout: 0.05
+iters: 200
+learning_rate: 1.0e-5
+max_seq_length: 1024
+grad_checkpoint: true
+steps_per_report: 10
+steps_per_eval: 40
+save_every: 50
+adapter_path: "/Users/mokshmathukia/new_ai_humaniser/data/v6_research/mlx_sft_preview/adapters_qwen25_3b"
+seed: 42
